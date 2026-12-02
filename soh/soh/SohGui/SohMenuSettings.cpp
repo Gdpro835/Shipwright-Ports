@@ -6,6 +6,7 @@
 #include <soh/GameVersions.h>
 #include "soh/ResourceManagerHelpers.h"
 #include "UIWidgets.hpp"
+#include "soh/ShipInit.hpp"
 #include <algorithm>
 #include <spdlog/fmt/fmt.h>
 #if defined(__ANDROID__)
@@ -66,7 +67,20 @@ static const std::map<int32_t, const char*> touchFaceButtonLayoutMap = {
     { 0, "ABXY (Nintendo)" },
     { 1, "BAYX (Xbox)" },
     { 2, "GC Layout" },
+    { 3, "Switch 2 (Remake)" },
 };
+
+// Value of the Switch 2 (Remake) entry in touchFaceButtonLayoutMap; must match the
+// TOUCH_FACE_BUTTON_LAYOUT_SWITCH2 constant in the Android MainActivity.
+static const int32_t TOUCH_FACE_BUTTON_LAYOUT_SWITCH2 = 3;
+
+static void EnableManualJumpForSwitch2Layout() {
+    // The Switch 2 (Remake) layout's X button sends the manual jump input, so make sure
+    // the enhancement is active when the layout is selected.
+    CVarSetInteger(CVAR_ENHANCEMENT("ManualJump"), 1);
+    Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    ShipInit::Init(CVAR_ENHANCEMENT("ManualJump"));
+}
 
 static void SetAndroidTouchControlsDisabled(bool disabled) {
     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
@@ -587,13 +601,24 @@ void SohMenu::AddMenuSettings() {
         .CVar(CVAR_SETTING("TouchControls.FaceButtonLayout"))
         .RaceDisable(false)
         .Callback([](WidgetInfo& info) {
-            SetAndroidTouchFaceButtonLayout(
-                CVarGetInteger(CVAR_SETTING("TouchControls.FaceButtonLayout"), 0));
+            int layout = CVarGetInteger(CVAR_SETTING("TouchControls.FaceButtonLayout"), 0);
+            if (layout == TOUCH_FACE_BUTTON_LAYOUT_SWITCH2) {
+                EnableManualJumpForSwitch2Layout();
+            }
+            SetAndroidTouchFaceButtonLayout(layout);
         })
         .Options(ComboboxOptions()
                      .ComboMap(touchFaceButtonLayoutMap)
                      .DefaultIndex(0)
-                     .Tooltip("Choose ABXY (Nintendo), BAYX (Xbox), or GC Layout touch-button placement."));
+                     .Tooltip("Choose ABXY (Nintendo), BAYX (Xbox), GC Layout, or Switch 2 (Remake) "
+                              "touch-button placement. Switch 2 (Remake) uses the Ocarina of Time Switch 2 "
+                              "remake scheme: Y attacks, X jumps, A rolls and acts, B puts away."));
+    AddWidget(path, "Manual Jump (Remake)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("ManualJump"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            "Ocarina of Time Switch 2 remake-style manual jump: press L (or the X button in the Switch 2 "
+            "(Remake) touch layout) while grounded to jump. Disable to keep the N64 auto-jump behavior only."));
     AddWidget(path, "Floating Left Stick", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("TouchControls.FloatingLeftStick"))
         .RaceDisable(false)

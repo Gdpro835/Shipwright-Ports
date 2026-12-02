@@ -290,6 +290,32 @@ static bool sohArchiveVersionMatch = false;
 #define SOH_CONFIG_FILENAME "shipofharkinian.json"
 #endif
 
+#if defined(__ANDROID__)
+// Android: additionally map a physical pad's X face button to L in freshly created
+// controller configs, so the Switch 2 (Remake) scheme's jump button (X) works on
+// gamepads too. The Manual Jump enhancement reads its input on L. The vanilla L
+// binding (left shoulder) is kept.
+class Switch2ControllerDefaultMappings : public Ship::ControllerDefaultMappings {
+  public:
+    Switch2ControllerDefaultMappings() : ControllerDefaultMappings() {
+        auto sdlButtonMappings = GetDefaultSDLButtonToButtonMappings();
+        sdlButtonMappings[BTN_L].insert(SDL_CONTROLLER_BUTTON_X);
+        SetDefaultSDLButtonToButtonMappings(sdlButtonMappings);
+    }
+};
+
+// Same default button names libultraship's one-argument ControlDeck constructor uses;
+// required when constructing the deck with custom default mappings.
+static std::unordered_map<CONTROLLERBUTTONS_T, std::string> GetDefaultControlDeckButtonNames() {
+    return {
+        { BTN_A, "A" },     { BTN_B, "B" },         { BTN_L, "L" },         { BTN_R, "R" },
+        { BTN_Z, "Z" },     { BTN_START, "Start" }, { BTN_CLEFT, "CLeft" }, { BTN_CRIGHT, "CRight" },
+        { BTN_CUP, "CUp" }, { BTN_CDOWN, "CDown" }, { BTN_DLEFT, "DLeft" }, { BTN_DRIGHT, "DRight" },
+        { BTN_DUP, "DUp" }, { BTN_DDOWN, "DDown" },
+    };
+}
+#endif
+
 OTRGlobals::OTRGlobals() {
     context = Ship::Context::CreateUninitializedInstance("Ship of Harkinian", appShortName, SOH_CONFIG_FILENAME);
 
@@ -309,18 +335,20 @@ OTRGlobals::OTRGlobals() {
     Ship::Mobile::SetFreeLookTouchEnabled(true);
 #endif
 
-    auto controlDeck = std::make_shared<LUS::ControlDeck>(std::vector<CONTROLLERBUTTONS_T>({
-        BTN_CUSTOM_MODIFIER1,
-        BTN_CUSTOM_MODIFIER2,
-        BTN_CUSTOM_OCARINA_NOTE_D4,
-        BTN_CUSTOM_OCARINA_NOTE_F4,
-        BTN_CUSTOM_OCARINA_NOTE_A4,
-        BTN_CUSTOM_OCARINA_NOTE_B4,
-        BTN_CUSTOM_OCARINA_NOTE_D5,
-        BTN_CUSTOM_OCARINA_DISABLE_SONGS,
-        BTN_CUSTOM_OCARINA_PITCH_UP,
-        BTN_CUSTOM_OCARINA_PITCH_DOWN,
-    }));
+    const std::vector<CONTROLLERBUTTONS_T> additionalBitmasks = {
+        BTN_CUSTOM_MODIFIER1,        BTN_CUSTOM_MODIFIER2,
+        BTN_CUSTOM_OCARINA_NOTE_D4,  BTN_CUSTOM_OCARINA_NOTE_F4,
+        BTN_CUSTOM_OCARINA_NOTE_A4,  BTN_CUSTOM_OCARINA_NOTE_B4,
+        BTN_CUSTOM_OCARINA_NOTE_D5,  BTN_CUSTOM_OCARINA_DISABLE_SONGS,
+        BTN_CUSTOM_OCARINA_PITCH_UP, BTN_CUSTOM_OCARINA_PITCH_DOWN,
+    };
+#if defined(__ANDROID__)
+    // Custom default mappings add the Switch 2 (Remake) pad bindings on Android.
+    auto controlDeck = std::make_shared<LUS::ControlDeck>(
+        additionalBitmasks, std::make_shared<Switch2ControllerDefaultMappings>(), GetDefaultControlDeckButtonNames());
+#else
+    auto controlDeck = std::make_shared<LUS::ControlDeck>(additionalBitmasks);
+#endif
     context->InitControlDeck(controlDeck);
     context->InitResourceManager({ portArchivePath }, {}, 3, true);
     context->InitConsole();

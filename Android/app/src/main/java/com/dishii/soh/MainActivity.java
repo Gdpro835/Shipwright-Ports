@@ -75,6 +75,13 @@ public class MainActivity extends SDLActivity{
     private static final int TOUCH_FACE_BUTTON_LAYOUT_ABXY = 0;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_BAYX = 1;
     private static final int TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE = 2;
+    // Switch face geometry with the Ocarina of Time Switch 2 remake control scheme:
+    // Y = sword attack, X = manual jump, A = action/roll/dash, B = put away.
+    private static final int TOUCH_FACE_BUTTON_LAYOUT_SWITCH2 = 3;
+    // Menu-nav injection for face buttons: 4 = A/select, 5 = B/back, -1 = none.
+    private static final int MENU_NAV_NONE = -1;
+    private static final int MENU_NAV_SELECT = 4;
+    private static final int MENU_NAV_BACK = 5;
     private static final String SUPPORT_FILES_VERSION_MARKER = ".android_support_files_version";
     // Bump this only when bundled Android support assets or archive layout changes.
     private static final String SUPPORT_FILES_VERSION = "soh-android-support-1";
@@ -962,12 +969,12 @@ public class MainActivity extends SDLActivity{
         setupCButtons(buttonDpadLeft, ControllerButtons.BUTTON_DPAD_LEFT);
         setupCButtons(buttonDpadRight, ControllerButtons.BUTTON_DPAD_RIGHT);
 
-        addTouchListener(buttonLB, ControllerButtons.BUTTON_LB);
-        addTouchListener(buttonRB, ControllerButtons.BUTTON_RB);
-        addTouchListener(buttonZL, ControllerButtons.AXIS_LT);
-        addTouchListener(buttonZR, ControllerButtons.AXIS_RT);
+        addTouchListener(buttonLB, ControllerButtons.BUTTON_LB, MENU_NAV_NONE);
+        addTouchListener(buttonRB, ControllerButtons.BUTTON_RB, MENU_NAV_NONE);
+        addTouchListener(buttonZL, ControllerButtons.AXIS_LT, MENU_NAV_NONE);
+        addTouchListener(buttonZR, ControllerButtons.AXIS_RT, MENU_NAV_NONE);
 
-        addTouchListener(buttonStart, ControllerButtons.BUTTON_START);
+        addTouchListener(buttonStart, ControllerButtons.BUTTON_START, MENU_NAV_NONE);
         // BACK uses nativeGamepadBackPressed directly; setButton(BUTTON_BACK) feeds ImGuiKey_GamepadBack, unreliable when SDL Gamepads list is empty.
         buttonBack.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -1009,7 +1016,7 @@ public class MainActivity extends SDLActivity{
 
     public void setTouchFaceButtonLayoutFromNative(int layout) {
         int normalizedLayout = layout >= TOUCH_FACE_BUTTON_LAYOUT_ABXY &&
-                layout <= TOUCH_FACE_BUTTON_LAYOUT_GAMECUBE
+                layout <= TOUCH_FACE_BUTTON_LAYOUT_SWITCH2
                 ? layout : TOUCH_FACE_BUTTON_LAYOUT_ABXY;
         preferences.edit().putInt(PREF_TOUCH_FACE_BUTTON_LAYOUT, normalizedLayout).apply();
         runOnUiThread(() -> applyTouchFaceButtonLayout(normalizedLayout));
@@ -1067,12 +1074,26 @@ public class MainActivity extends SDLActivity{
             configureFaceButton(buttonX, 44, 44, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0);
         }
 
-        // Layout selection only moves the buttons. A button displaying a letter must
-        // always emit that same logical SDL button, regardless of its screen position.
-        addTouchListener(buttonA, ControllerButtons.BUTTON_A);
-        addTouchListener(buttonB, ControllerButtons.BUTTON_B);
-        addTouchListener(buttonX, ControllerButtons.BUTTON_X);
-        addTouchListener(buttonY, ControllerButtons.BUTTON_Y);
+        // Re-bind the face button listeners for the selected layout. Default layouts only
+        // move the buttons: a button displaying a letter always emits that same logical SDL
+        // button, regardless of its screen position. The Switch 2 (Remake) layout keeps the
+        // Switch letter placement but emits the engine inputs that make each letter behave
+        // like the Ocarina of Time Switch 2 remake control scheme:
+        //   Y = sword attack   -> N64 B (sword) via SDL B
+        //   X = manual jump    -> N64 L via SDL L1 (Manual Jump enhancement input)
+        //   B = put away       -> N64 A via SDL A (the contextual action stows items/sword)
+        //   A = action/roll    -> N64 A via SDL A
+        if (layout == TOUCH_FACE_BUTTON_LAYOUT_SWITCH2) {
+            addTouchListener(buttonY, ControllerButtons.BUTTON_B, MENU_NAV_NONE);
+            addTouchListener(buttonX, ControllerButtons.BUTTON_LB, MENU_NAV_NONE);
+            addTouchListener(buttonB, ControllerButtons.BUTTON_A, MENU_NAV_BACK);
+            addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);
+        } else {
+            addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);
+            addTouchListener(buttonB, ControllerButtons.BUTTON_B, MENU_NAV_BACK);
+            addTouchListener(buttonX, ControllerButtons.BUTTON_X, MENU_NAV_NONE);
+            addTouchListener(buttonY, ControllerButtons.BUTTON_Y, MENU_NAV_NONE);
+        }
     }
 
     private void configureFaceButton(Button button, int widthDp, int heightDp, int gravity,
@@ -1141,11 +1162,9 @@ public class MainActivity extends SDLActivity{
         });
     }
 
-    // Function to set a touch listener for each button
-    private void addTouchListener(Button button, int buttonNum) {
-        // dir>=4: face button nav keys (4=A/select, 5=B/back). -1 = no nav injection.
-        int navDir = (buttonNum == ControllerButtons.BUTTON_A) ? 4
-                   : (buttonNum == ControllerButtons.BUTTON_B) ? 5 : -1;
+    // Function to set a touch listener for each button. navDir injects a menu nav key:
+    // MENU_NAV_SELECT (4) = A/select, MENU_NAV_BACK (5) = B/back, MENU_NAV_NONE = none.
+    private void addTouchListener(Button button, int buttonNum, int navDir) {
         button.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
