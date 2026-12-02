@@ -692,6 +692,13 @@ void SohMenu::AddMenuSettings() {
         .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
         .Options(CheckboxOptions().Tooltip(
             "Snaps sounds that are close to an ocarina note to the nearest note, for easier playing."));
+    AddWidget(path, "Mic Song Leniency", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_SETTING("CustomOcarina.MicLeniency"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(IntSliderOptions().Min(0).Max(2).DefaultValue(1).Format("%d").ShowButtons(true).Tooltip(
+            "When a microphone melody does not exactly match a song, accepts the closest song if it is "
+            "within this many wrong, missing or extra notes. 0 = exact notes only. The last note must "
+            "always be correct, and a tie between two songs recognizes nothing."));
     AddWidget(path, "Show Microphone Indicator", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("CustomOcarina.MicVisual"))
         .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })

@@ -1549,6 +1549,122 @@ void func_800ECDF8(void) {
     }
 }
 
+/**
+ * SoH: distance (insertions, deletions and substitutions) between two short note sequences.
+ */
+static int Audio_OcaNoteEditDistance(const u8* a, int na, const u8* b, int nb) {
+    int prev[9];
+    int cur[9];
+    int i;
+    int j;
+
+    if (na > 8 || nb > 8) {
+        return 99;
+    }
+    for (j = 0; j <= nb; j++) {
+        prev[j] = j;
+    }
+    for (i = 1; i <= na; i++) {
+        cur[0] = i;
+        for (j = 1; j <= nb; j++) {
+            int best = prev[j - 1] + ((a[i - 1] == b[j - 1]) ? 0 : 1);
+            if (prev[j] + 1 < best) {
+                best = prev[j] + 1;
+            }
+            if (cur[j - 1] + 1 < best) {
+                best = cur[j - 1] + 1;
+            }
+            cur[j] = best;
+        }
+        for (j = 0; j <= nb; j++) {
+            prev[j] = cur[j];
+        }
+    }
+    return prev[nb];
+}
+
+/**
+ * SoH: microphone leniency. Called after an exact song match failed. Compares the last notes played with each
+ * available song and accepts the closest one if it is within the allowed number of wrong, missing or extra notes.
+ * Only songs with 5+ notes take part (short songs would be confused too easily), the last note played must be
+ * the song's last note, and the best match must be unique (a tie between two songs recognizes nothing).
+ */
+static void Audio_OcaTryLenientSongMatch(void) {
+    int leniency = CVarGetInteger(CVAR_SETTING("CustomOcarina.MicLeniency"), 1);
+    int bestSong = -1;
+    int bestDist = 99;
+    int tie = 0;
+    int i;
+    int j;
+    int len;
+
+    if (leniency <= 0) {
+        return;
+    }
+    if (leniency > 2) {
+        leniency = 2;
+    }
+
+    for (i = sOcarinaSongNoteStartIdx; i < sOcarinaSongCnt; i++) {
+        u8 song[8];
+        int n = gOcarinaSongNotes[i].len;
+        int allowed;
+        int songBest = 99;
+        int valid = 1;
+
+        if (i == OCARINA_SONG_SCARECROW || !(sOcarinaAvailSongs & (u16)(1 << i)) || n < 5 || n > 8) {
+            continue;
+        }
+        for (j = 0; j < n; j++) {
+            if (gOcarinaSongNotes[i].notesIdx[j] >= 5) {
+                valid = 0;
+                break;
+            }
+            song[j] = sOcarinaNoteValues[gOcarinaSongNotes[i].notesIdx[j]];
+        }
+        if (!valid) {
+            continue;
+        }
+        // The last note played has to be the last note of the song
+        if (sOcarinaSongAppendPos < 1 || sCurOcarinaSong[sOcarinaSongAppendPos - 1] != song[n - 1]) {
+            continue;
+        }
+
+        allowed = n / 3; // 5 -> 1, 6..8 -> 2
+        if (allowed > leniency) {
+            allowed = leniency;
+        }
+
+        for (len = n - allowed; len <= n + allowed && len <= sOcarinaSongAppendPos; len++) {
+            int d;
+            if (len < 1) {
+                continue;
+            }
+            d = Audio_OcaNoteEditDistance(&sCurOcarinaSong[sOcarinaSongAppendPos - len], len, song, n);
+            if (d < songBest) {
+                songBest = d;
+            }
+        }
+        if (songBest > allowed) {
+            continue;
+        }
+
+        if (songBest < bestDist) {
+            bestDist = songBest;
+            bestSong = i;
+            tie = 0;
+        } else if (songBest == bestDist) {
+            tie = 1;
+        }
+    }
+
+    if (bestSong >= 0 && !tie) {
+        D_80131878 = bestSong + 1;
+        sOcarinaInpEnabled = 0;
+        D_80130F3C = 0;
+    }
+}
+
 void func_800ED200(void) {
     u32 temp_v0;
     u8 i;
@@ -1609,6 +1725,11 @@ void func_800ED200(void) {
                         D_80130F3C = 0;
                     }
                 }
+            }
+
+            // SoH: no exact match, so let the microphone ocarina forgive a wrong, missing or extra note
+            if (D_80130F3C != 0 && sLastNoteFromMic && CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0)) {
+                Audio_OcaTryLenientSongMatch();
             }
         }
     }
