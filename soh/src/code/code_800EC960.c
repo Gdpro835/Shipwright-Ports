@@ -5,6 +5,8 @@
 #include "soh/Enhancements/audio/AudioEditor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/TouchOverlayBridge.h"
+#include "soh/Enhancements/MicOcarina/MicOcarina.h"
 
 // TODO: can these macros be shared between files? code_800F9280 seems to use
 // versions without any casts...
@@ -841,6 +843,8 @@ s32 sOcarinaA4BtnMap = BTN_CRIGHT;
 s32 sOcarinaF4BtnMap = BTN_CDOWN;
 s32 sOcarinaD4BtnMap = BTN_A;
 u8 sOcarinaInpEnabled = 0;
+// SoH: 1 when the most recent ocarina note came from the microphone ocarina
+static u8 sLastNoteFromMic = 0;
 s8 D_80130F10 = 0; // "OCA", ocarina active?
 u8 sCurOcarinaBtnVal = 0xFF;
 u8 sPrevOcarinaNoteVal = 0;
@@ -1260,7 +1264,19 @@ void Audio_PlayFanfare_Rando(GetItemEntry getItem);
 
 // Function originally not called, so repurposing for control mapping
 void Audio_OcaUpdateBtnMap(bool customControls) {
-    if (customControls) {
+    bool remakeNotes = CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0) != 0;
+    if (remakeNotes) {
+        // Ocarina of Time Switch 2 remake note layout: L, R, A, Y and X play the notes.
+        // D4 (N64 A) moved to L, F4 (N64 C-Down) moved to R, A4 (N64 C-Right) moved to A,
+        // B4 (N64 C-Left) moved to B (the touch layout's Y button sends N64 B), and
+        // D5 comes from the Touch Overlay's X face button, injected in Audio_GetOcaInput
+        // as the custom note button. D-pad Up/Down act as sharp/flat (see func_800ED458).
+        sOcarinaD5BtnMap = BTN_CUSTOM_OCARINA_NOTE_D5;
+        sOcarinaB4BtnMap = BTN_B;
+        sOcarinaA4BtnMap = BTN_A;
+        sOcarinaF4BtnMap = BTN_R;
+        sOcarinaD4BtnMap = BTN_L;
+    } else if (customControls) {
         sOcarinaD5BtnMap = BTN_CUSTOM_OCARINA_NOTE_D5;
         sOcarinaB4BtnMap = BTN_CUSTOM_OCARINA_NOTE_B4;
         sOcarinaA4BtnMap = BTN_CUSTOM_OCARINA_NOTE_A4;
@@ -1273,13 +1289,13 @@ void Audio_OcaUpdateBtnMap(bool customControls) {
         sOcarinaF4BtnMap = BTN_CDOWN;
         sOcarinaD4BtnMap = BTN_A;
     }
-    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.Dpad"), 0)) {
+    if (!remakeNotes && CVarGetInteger(CVAR_SETTING("CustomOcarina.Dpad"), 0)) {
         sOcarinaD5BtnMap |= BTN_DUP;
         sOcarinaB4BtnMap |= BTN_DLEFT;
         sOcarinaA4BtnMap |= BTN_DRIGHT;
         sOcarinaF4BtnMap |= BTN_DDOWN;
     }
-    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 0)) {
+    if (!remakeNotes && CVarGetInteger(CVAR_SETTING("CustomOcarina.RightStick"), 0)) {
         sOcarinaD5BtnMap |= BTN_CUSTOM_RSTICK_UP;
         sOcarinaB4BtnMap |= BTN_CUSTOM_RSTICK_LEFT;
         sOcarinaA4BtnMap |= BTN_CUSTOM_RSTICK_RIGHT;
@@ -1298,6 +1314,12 @@ void Audio_GetOcaInput(void) {
     sp18 = sCurOcarinaBtnPress;
     PadMgr_RequestPadData(&gPadMgr, inputs, 0);
     sCurOcarinaBtnPress = input->cur.button;
+    // SoH: with the Switch 2 (Remake) note layout, the Touch Overlay's X face button
+    // plays the D5 note (the remake's highest note). It reaches the game through the
+    // custom note button because no vanilla N64 button matches it.
+    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0) && TouchOverlay_ButtonPressed(2)) {
+        sCurOcarinaBtnPress |= BTN_CUSTOM_OCARINA_NOTE_D5;
+    }
     sPrevOcarinaBtnPress = sp18;
     sCurOcaStick.x = input->rel.stick_x;
     sCurOcaStick.y = input->rel.stick_y;
@@ -1638,8 +1660,63 @@ void func_800ED458(s32 arg0) {
             sCurOcarinaBtnIdx = 4;
         }
 
+        // SoH: true when the current note came from the microphone (used to mute the in-game ocarina sound)
+        bool micNoteActive = false;
+
+        // SoH: Microphone ocarina (hum/sing/play a real instrument)
+        if (CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0)) {
+            MicOcarina_SetTolerant(CVarGetInteger(CVAR_SETTING("CustomOcarina.MicTolerant"), 0));
+            MicOcarina_Poll(CVarGetInteger(CVAR_SETTING("CustomOcarina.MicOctave"), 0),
+                            CVarGetInteger(CVAR_SETTING("CustomOcarina.MicSensitivity"), 45),
+                            CVarGetInteger(CVAR_SETTING("CustomOcarina.MicTuning"), 0));
+            if (sCurOcarinaBtnVal == 0xFF) {
+                switch (MicOcarina_GetNote()) {
+                    case 0:
+                        if (GameInteractor_Should(VB_HAVE_OCARINA_NOTE_D4, true)) {
+                            sCurOcarinaBtnVal = 2;
+                            sCurOcarinaBtnIdx = 0;
+                        }
+                        break;
+                    case 1:
+                        if (GameInteractor_Should(VB_HAVE_OCARINA_NOTE_F4, true)) {
+                            sCurOcarinaBtnVal = 5;
+                            sCurOcarinaBtnIdx = 1;
+                        }
+                        break;
+                    case 2:
+                        if (GameInteractor_Should(VB_HAVE_OCARINA_NOTE_A4, true)) {
+                            sCurOcarinaBtnVal = 9;
+                            sCurOcarinaBtnIdx = 2;
+                        }
+                        break;
+                    case 3:
+                        if (GameInteractor_Should(VB_HAVE_OCARINA_NOTE_B4, true)) {
+                            sCurOcarinaBtnVal = 0xB;
+                            sCurOcarinaBtnIdx = 3;
+                        }
+                        break;
+                    case 4:
+                        if (GameInteractor_Should(VB_HAVE_OCARINA_NOTE_D5, true)) {
+                            sCurOcarinaBtnVal = 0xE;
+                            sCurOcarinaBtnIdx = 4;
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                if (sCurOcarinaBtnVal != 0xFF) {
+                    micNoteActive = true;
+                }
+            }
+        }
+
+        sLastNoteFromMic = micNoteActive ? 1 : 0;
+
         u32 noteSharpBtnMap;
-        if (customControls) {
+        if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0)) {
+            // Switch 2 (Remake) note layout: sharps and flats moved from R/Z to D-pad Up/Down.
+            noteSharpBtnMap = BTN_DUP;
+        } else if (customControls) {
             noteSharpBtnMap = BTN_CUSTOM_OCARINA_PITCH_UP;
         } else {
             noteSharpBtnMap = BTN_R;
@@ -1650,7 +1727,9 @@ void func_800ED458(s32 arg0) {
         }
 
         u32 noteFlatBtnMap;
-        if (customControls) {
+        if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0)) {
+            noteFlatBtnMap = BTN_DDOWN;
+        } else if (customControls) {
             noteFlatBtnMap = BTN_CUSTOM_OCARINA_PITCH_DOWN;
         } else {
             noteFlatBtnMap = BTN_Z;
@@ -1674,7 +1753,11 @@ void func_800ED458(s32 arg0) {
         if ((sCurOcarinaBtnVal != 0xFF) && (sPrevOcarinaNoteVal != sCurOcarinaBtnVal)) {
             Audio_QueueCmdS8(0x6 << 24 | SEQ_PLAYER_SFX << 16 | 0xD07, D_80130F10 - 1);
             Audio_QueueCmdS8(0x6 << 24 | SEQ_PLAYER_SFX << 16 | 0xD05, sCurOcarinaBtnVal);
-            Audio_PlaySoundGeneral(NA_SE_OC_OCARINA, &gSfxDefaultPos, 4, &D_80130F24, &D_80130F28, &gSfxDefaultReverb);
+            // SoH: with "Mute In-Game Ocarina" the notes played on the real instrument are not echoed by the game
+            if (!(micNoteActive && CVarGetInteger(CVAR_SETTING("CustomOcarina.MicMute"), 0))) {
+                Audio_PlaySoundGeneral(NA_SE_OC_OCARINA, &gSfxDefaultPos, 4, &D_80130F24, &D_80130F28,
+                                       &gSfxDefaultReverb);
+            }
         } else if ((sPrevOcarinaNoteVal != 0xFF) && (sCurOcarinaBtnVal == 0xFF)) {
             Audio_StopSfxById(NA_SE_OC_OCARINA);
         }
@@ -1684,6 +1767,19 @@ void func_800ED458(s32 arg0) {
 
 void func_800ED848(u8 inputEnabled) {
     sOcarinaInpEnabled = inputEnabled;
+}
+
+// SoH: Microphone ocarina / OcarinaSongMenu integration accessors
+u8 AudioOcarina_IsActive(void) {
+    return D_80130F3C != 0;
+}
+
+u8 AudioOcarina_IsInputEnabled(void) {
+    return sOcarinaInpEnabled;
+}
+
+void AudioOcarina_EnableInput(u8 enabled) {
+    func_800ED848(enabled);
 }
 
 void Audio_OcaSetInstrument(u8 arg0) {

@@ -108,6 +108,9 @@ public class MainActivity extends SDLActivity{
             requestStoragePermission();
         }
 
+        // Microphone (used by the MicOcarina enhancement; harmless if denied or unused)
+        requestMicPermissionIfNeeded();
+
         setupControllerOverlay();
         attachController();
 
@@ -500,6 +503,17 @@ public class MainActivity extends SDLActivity{
 
     private static final int STORAGE_PERMISSION_REQUEST_CODE = 2296;
     private static final int FILE_PICKER_REQUEST_CODE = 0;
+    private static final int MIC_PERMISSION_REQUEST_CODE = 2297;
+
+    // Requests RECORD_AUDIO once so the MicOcarina enhancement can capture audio.
+    // If the user denies it, SDL's audio capture simply fails and the game runs normally.
+    private void requestMicPermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.RECORD_AUDIO },
+                                              MIC_PERMISSION_REQUEST_CODE);
+        }
+    }
 
     private void requestStoragePermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

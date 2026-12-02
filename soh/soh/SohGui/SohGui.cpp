@@ -26,6 +26,8 @@
 #include "soh/Enhancements/TimeDisplay/TimeDisplay.h"
 #include "soh/Enhancements/mod_menu.h"
 #include "soh/Network/Anchor/Anchor.h"
+#include "soh/Enhancements/OcarinaSongMenu/OcarinaSongMenu.h"
+#include "soh/Enhancements/MicOcarina/MicOcarinaOverlay.h"
 
 namespace SohGui {
 
@@ -61,6 +63,32 @@ std::string GetWindowButtonText(const char* text, bool menuOpen) {
 
 // MARK: - Delegates
 
+// Invisible, always-running window: it has no frame, title bar or close button. It only exists so that
+// the microphone ocarina indicator (light streaks and status icon) is drawn on the screen every frame.
+// Same pattern as OcarinaSongMenuWindow / InputViewer: Draw() is overridden to skip the default window frame.
+class MicOcarinaOverlayWindow final : public Ship::GuiWindow {
+  public:
+    using Ship::GuiWindow::GuiWindow;
+    // Ignores IsVisible() on purpose, so the indicator can never be hidden by closing a window,
+    // and does not sync the window's console variable.
+    void Draw() override {
+        DrawElement();
+    }
+    void InitElement() override {
+    }
+    void UpdateElement() override {
+    }
+    void DrawElement() override {
+        const bool micEnabled = CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0) != 0;
+        const bool showStreaks = CVarGetInteger(CVAR_SETTING("CustomOcarina.MicVisual"), 0) != 0;
+        // The status icon is shown by default (also when the microphone is off) so players discover the feature.
+        const bool showStatus = CVarGetInteger(CVAR_SETTING("CustomOcarina.MicHideStatus"), 0) == 0;
+        if (showStreaks || showStatus) {
+            MicOcarinaOverlay_Draw(micEnabled, showStreaks, showStatus);
+        }
+    }
+};
+
 std::shared_ptr<Ship::GuiWindow> mConsoleWindow;
 std::shared_ptr<SohStatsWindow> mStatsWindow;
 std::shared_ptr<Ship::GuiWindow> mGfxDebuggerWindow;
@@ -70,6 +98,8 @@ std::shared_ptr<ModMenuWindow> mModMenuWindow;
 std::shared_ptr<AudioEditor> mAudioEditorWindow;
 std::shared_ptr<InputViewer> mInputViewer;
 std::shared_ptr<InputViewerSettingsWindow> mInputViewerSettings;
+std::shared_ptr<OcarinaSongMenuWindow> mOcarinaSongMenuWindow;
+std::shared_ptr<MicOcarinaOverlayWindow> mMicOcarinaOverlayWindow;
 std::shared_ptr<CosmeticsEditorWindow> mCosmeticsEditorWindow;
 std::shared_ptr<ActorViewerWindow> mActorViewerWindow;
 std::shared_ptr<ColViewerWindow> mColViewerWindow;
@@ -141,6 +171,14 @@ void SetupGuiElements() {
     mInputViewerSettings = std::make_shared<InputViewerSettingsWindow>(CVAR_WINDOW("InputViewerSettings"),
                                                                        "Input Viewer Settings", ImVec2(500, 525));
     gui->AddGuiWindow(mInputViewerSettings);
+    mOcarinaSongMenuWindow =
+        std::make_shared<OcarinaSongMenuWindow>(CVAR_WINDOW("OcarinaSongMenu"), "Ocarina Song Menu");
+    gui->AddGuiWindow(mOcarinaSongMenuWindow);
+    mOcarinaSongMenuWindow->Show();
+    mMicOcarinaOverlayWindow =
+        std::make_shared<MicOcarinaOverlayWindow>(CVAR_WINDOW("MicOcarinaOverlay"), "Microphone Ocarina Indicator");
+    gui->AddGuiWindow(mMicOcarinaOverlayWindow);
+    mMicOcarinaOverlayWindow->Show();
     mCosmeticsEditorWindow =
         std::make_shared<CosmeticsEditorWindow>(CVAR_WINDOW("CosmeticsEditor"), "Cosmetics Editor", ImVec2(550, 520));
     gui->AddGuiWindow(mCosmeticsEditorWindow);
@@ -227,6 +265,8 @@ void Destroy() {
     mGfxDebuggerWindow = nullptr;
     mInputViewer = nullptr;
     mInputViewerSettings = nullptr;
+    mOcarinaSongMenuWindow = nullptr;
+    mMicOcarinaOverlayWindow = nullptr;
     mTimeSplitWindow = nullptr;
     mPlandomizerWindow = nullptr;
     mTimeDisplayWindow = nullptr;

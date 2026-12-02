@@ -1,10 +1,7 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/TouchOverlayBridge.h"
 #include "soh/ShipInit.hpp"
-
-#ifdef __ANDROID__
-#include <SDL2/SDL.h>
-#endif
 
 extern "C" {
 #include <z64.h>
@@ -32,25 +29,6 @@ void Player_UseItem(PlayState* play, Player* player, s32 item);
 // Android-only; the checkbox lives in Settings > Touch Controls.
 
 #ifdef __ANDROID__
-static SDL_Joystick* FindTouchOverlayJoystick() {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        const char* name = SDL_JoystickNameForIndex(i);
-        if (name != nullptr && SDL_strstr(name, "Touch Overlay") != nullptr) {
-            return SDL_JoystickOpen(i);
-        }
-    }
-    return nullptr;
-}
-
-static bool TouchOverlayButtonPressed(int button) {
-    static SDL_Joystick* touchOverlay = nullptr;
-    if (touchOverlay == nullptr || !SDL_JoystickGetAttached(touchOverlay) ||
-        SDL_strstr(SDL_JoystickName(touchOverlay), "Touch Overlay") == nullptr) {
-        touchOverlay = FindTouchOverlayJoystick();
-    }
-    return touchOverlay != nullptr && SDL_JoystickGetButton(touchOverlay, button);
-}
-
 static void OnPlayerUpdatePutAway() {
     if (gPlayState == nullptr) {
         return;
@@ -63,7 +41,7 @@ static void OnPlayerUpdatePutAway() {
 
     // Touch Overlay button 3 = the B face button of the Switch 2 (Remake) layout.
     static bool sPutAwayHeldPrev = false;
-    bool putAwayHeld = TouchOverlayButtonPressed(3);
+    bool putAwayHeld = TouchOverlay_ButtonPressed(3);
     bool putAwayPressed = putAwayHeld && !sPutAwayHeldPrev;
     sPutAwayHeldPrev = putAwayHeld;
     if (!putAwayPressed) {

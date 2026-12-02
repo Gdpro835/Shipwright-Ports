@@ -642,6 +642,68 @@ void SohMenu::AddMenuSettings() {
             "ground to sprint, faster than the normal run. Tapping A while moving still rolls, and holding "
             "A after a roll chains into the dash. Z-targeting keeps the vanilla A actions (jump attack, "
             "side hop, backflip)."));
+    AddWidget(path, "Ocarina", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, "Remake Ocarina Notes", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.RemakeNotes"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            "Play the ocarina with the Ocarina of Time Switch 2 remake note buttons: L, R, A, Y and X. "
+            "D-pad Up/Down sharpen or flatten the current note (the remake's +/− buttons). The X face "
+            "button reaches the ocarina through the Touch Overlay, so it only works on the Android touch "
+            "preset with the Switch 2 (Remake) layout."));
+    AddWidget(path, "Ocarina Song Menu", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("OcarinaSongMenu"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "While the ocarina is out, press D-pad Down (D-pad Left with Remake Ocarina Notes) to open a "
+            "music notebook with every learned song. D-pad Left/Right selects a song, Z listens to it, "
+            "and closing is the same button that opened it."));
+    AddWidget(path, "Microphone Ocarina", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.Microphone"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            "Play ocarina notes by humming, singing or playing a real instrument into the microphone. "
+            "Recognized notes: D, F, A, B and high D. Use the sliders below to calibrate octave, "
+            "sensitivity and tuning. Needs the RECORD_AUDIO permission (requested at app start)."));
+    AddWidget(path, "Mic Sensitivity", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_SETTING("CustomOcarina.MicSensitivity"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(IntSliderOptions().Min(0).Max(100).DefaultValue(45).Format("%d").ShowButtons(true).Tooltip(
+            "Higher values pick up quieter sounds."));
+    AddWidget(path, "Mic Octave Shift", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_SETTING("CustomOcarina.MicOctave"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(IntSliderOptions().Min(-3).Max(3).DefaultValue(0).Format("%d").ShowButtons(true).Tooltip(
+            "Shifts the register up or down."));
+    AddWidget(path, "Mic Tuning (cents)", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_SETTING("CustomOcarina.MicTuning"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(IntSliderOptions().Min(-50).Max(50).DefaultValue(0).Format("%d").ShowButtons(true).Tooltip(
+            "Tunes the detection to your instrument, in hundredths of a semitone."));
+    AddWidget(path, "Mute In-Game Ocarina While Playing", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.MicMute"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(CheckboxOptions().Tooltip(
+            "The in-game ocarina stays silent while you hum or play your real instrument, like the remake. "
+            "Only the microphone notes are muted; the game still plays the song once you play the melody "
+            "correctly."));
+    AddWidget(path, "Tolerant Note Detection", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.MicTolerant"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(CheckboxOptions().Tooltip(
+            "Snaps sounds that are close to an ocarina note to the nearest note, for easier playing."));
+    AddWidget(path, "Show Microphone Indicator", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.MicVisual"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(CheckboxOptions().Tooltip(
+            "Shows streaks of light across the screen while the game is picking up sound from the "
+            "microphone. Blue = A, yellow = C buttons, gray = sound heard but not a valid ocarina note."));
+    AddWidget(path, "Hide Microphone Status Icon", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.MicHideStatus"))
+        .PreFunc([](WidgetInfo& info) { info.isHidden = !CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0); })
+        .Options(CheckboxOptions().Tooltip(
+            "By default, a microphone icon at the top of the screen tells you whether the microphone is "
+            "on or off while the ocarina is out. Check this to hide it."));
     AddWidget(path, "Floating Left Stick", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("TouchControls.FloatingLeftStick"))
         .RaceDisable(false)

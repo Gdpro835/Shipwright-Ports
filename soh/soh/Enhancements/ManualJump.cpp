@@ -1,11 +1,8 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/TouchOverlayBridge.h"
 #include "soh/ShipInit.hpp"
 #include <soh_assets.h>
-
-#ifdef __ANDROID__
-#include <SDL2/SDL.h>
-#endif
 
 extern "C" {
 #include <z64.h>
@@ -30,27 +27,6 @@ extern PlayState* gPlayState;
 // On desktop builds the input is the L button press instead; the press bit is cleared
 // after jumping so the minimap toggle (which runs later, in the draw phase) does not
 // fire on the same frame.
-
-#ifdef __ANDROID__
-static SDL_Joystick* FindTouchOverlayJoystick() {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        const char* name = SDL_JoystickNameForIndex(i);
-        if (name != nullptr && SDL_strstr(name, "Touch Overlay") != nullptr) {
-            return SDL_JoystickOpen(i);
-        }
-    }
-    return nullptr;
-}
-
-static bool TouchOverlayButtonPressed(int button) {
-    static SDL_Joystick* touchOverlay = nullptr;
-    if (touchOverlay == nullptr || !SDL_JoystickGetAttached(touchOverlay) ||
-        SDL_strstr(SDL_JoystickName(touchOverlay), "Touch Overlay") == nullptr) {
-        touchOverlay = FindTouchOverlayJoystick();
-    }
-    return touchOverlay != nullptr && SDL_JoystickGetButton(touchOverlay, button);
-}
-#endif
 
 static bool CanManualJump(Player* player, PlayState* play) {
     // Only jump from the ground; mid-air presses are ignored.
@@ -109,7 +85,7 @@ static void OnPlayerUpdateManualJump() {
 #ifdef __ANDROID__
     // Touch Overlay button 2 = the X face button of the Switch 2 (Remake) layout.
     static bool sJumpHeldPrev = false;
-    bool jumpHeld = TouchOverlayButtonPressed(2);
+    bool jumpHeld = TouchOverlay_ButtonPressed(2);
     bool jumpPressed = jumpHeld && !sJumpHeldPrev;
     sJumpHeldPrev = jumpHeld;
     if (!jumpPressed) {
