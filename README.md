@@ -17,7 +17,7 @@ No game ROMs or extracted game assets are included. You must supply a supported,
 ## Android
 
 - Customizable Classic, N64, GameCube, and Modern touch layouts.
-- A Switch 2 (Remake) touch layout with the Ocarina of Time Switch 2 remake control scheme: Y attacks with the sword, X jumps with the Manual Jump enhancement, A rolls and performs contextual actions (holding A dashes with the Sprint enhancement), and B puts items away. ZL targets, ZR shields, and L/R stay on the shoulders.
+- A Switch 2 (Remake) touch layout with the Ocarina of Time Switch 2 remake control scheme: Y attacks with the sword, X jumps (Manual Jump), A rolls and performs contextual actions (holding A dashes with Sprint), and B puts items away (Put Away) without ever rolling. Each button does exactly what its letter means in the remake; ZL targets, ZR shields, and L/R stay on the shoulders.
 - A layout editor with movable, resizable, and individually hideable controls.
 - Independent touch assignments, manual-jump options, extra item buttons, modifier assignments, and floating-stick controls.
 - Item icons, contextual actions, Fairy, and Map controls integrated into the touch layouts.

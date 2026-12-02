@@ -1077,16 +1077,18 @@ public class MainActivity extends SDLActivity{
         // Re-bind the face button listeners for the selected layout. Default layouts only
         // move the buttons: a button displaying a letter always emits that same logical SDL
         // button, regardless of its screen position. The Switch 2 (Remake) layout keeps the
-        // Switch letter placement but emits the engine inputs that make each letter behave
-        // like the Ocarina of Time Switch 2 remake control scheme:
-        //   Y = sword attack   -> N64 B (sword) via SDL B
-        //   X = manual jump    -> N64 L via SDL L1 (Manual Jump enhancement input)
-        //   B = put away       -> N64 A via SDL A (the contextual action stows items/sword)
-        //   A = action/roll    -> N64 A via SDL A
+        // Switch letter placement, and each button performs exactly its Ocarina of Time
+        // Switch 2 remake function. Jump (X) and put away (B) are read directly from this
+        // virtual "Touch Overlay" controller by the ManualJump and PutAway enhancements
+        // (SDL buttons 2 and 3), so they never collide with vanilla N64 button behaviour:
+        //   Y = sword attack  -> N64 B via SDL B
+        //   X = manual jump   -> SDL X (read by the ManualJump enhancement)
+        //   B = put away      -> SDL Y (read by the PutAway enhancement; never rolls)
+        //   A = action/roll   -> N64 A via SDL A (hold to dash with Sprint)
         if (layout == TOUCH_FACE_BUTTON_LAYOUT_SWITCH2) {
             addTouchListener(buttonY, ControllerButtons.BUTTON_B, MENU_NAV_NONE);
-            addTouchListener(buttonX, ControllerButtons.BUTTON_LB, MENU_NAV_NONE);
-            addTouchListener(buttonB, ControllerButtons.BUTTON_A, MENU_NAV_BACK);
+            addTouchListener(buttonX, ControllerButtons.BUTTON_X, MENU_NAV_NONE);
+            addTouchListener(buttonB, ControllerButtons.BUTTON_Y, MENU_NAV_BACK);
             addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);
         } else {
             addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);

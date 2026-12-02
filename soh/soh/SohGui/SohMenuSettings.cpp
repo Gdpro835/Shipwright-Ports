@@ -76,14 +76,16 @@ static const std::map<int32_t, const char*> touchFaceButtonLayoutMap = {
 static const int32_t TOUCH_FACE_BUTTON_LAYOUT_SWITCH2 = 3;
 
 static void EnableSwitch2RemakeEnhancements() {
-    // The Switch 2 (Remake) layout emits the remake's inputs (X = manual jump on L,
-    // hold A = dash), so make sure the matching enhancements are active when the
+    // The Switch 2 (Remake) layout emits the remake's inputs (X = manual jump, B = put
+    // away, hold A = dash), so make sure the matching enhancements are active when the
     // layout is selected.
     CVarSetInteger(CVAR_ENHANCEMENT("ManualJump"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("Sprint"), 1);
+    CVarSetInteger(CVAR_ENHANCEMENT("PutAway"), 1);
     Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     ShipInit::Init(CVAR_ENHANCEMENT("ManualJump"));
     ShipInit::Init(CVAR_ENHANCEMENT("Sprint"));
+    ShipInit::Init(CVAR_ENHANCEMENT("PutAway"));
 }
 
 static void SetAndroidTouchControlsDisabled(bool disabled) {
@@ -616,13 +618,22 @@ void SohMenu::AddMenuSettings() {
                      .DefaultIndex(0)
                      .Tooltip("Choose ABXY (Nintendo), BAYX (Xbox), GC Layout, or Switch 2 (Remake) "
                               "touch-button placement. Switch 2 (Remake) uses the Ocarina of Time Switch 2 "
-                              "remake scheme: Y attacks, X jumps, A rolls, dashes and acts, B puts away."));
+                              "remake scheme: Y attacks with the sword, X jumps, A rolls and acts (hold to "
+                              "dash with Sprint), B puts items away. Every button does exactly what its "
+                              "letter means in the remake."));
     AddWidget(path, "Manual Jump (Remake)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("ManualJump"))
         .RaceDisable(false)
         .Options(CheckboxOptions().Tooltip(
-            "Ocarina of Time Switch 2 remake-style manual jump: press L (or the X button in the Switch 2 "
-            "(Remake) touch layout) while grounded to jump. Disable to keep the N64 auto-jump behavior only."));
+            "Ocarina of Time Switch 2 remake-style manual jump: press X (Switch 2 (Remake) touch layout) "
+            "while grounded to jump. On desktop builds press L instead; vanilla L behaviour is untouched."));
+    AddWidget(path, "Put Away (Remake)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("PutAway"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip(
+            "Ocarina of Time Switch 2 remake-style put away: press B (Switch 2 (Remake) touch layout) to "
+            "stow the sword or held item. Does nothing when nothing is held, so it never rolls or toggles "
+            "Navi like the vanilla A button."));
     AddWidget(path, "Sprint (Remake)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("Sprint"))
         .RaceDisable(false)
