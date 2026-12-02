@@ -82,21 +82,23 @@ static void OnPlayerUpdateManualJump() {
         return;
     }
 
-#ifdef __ANDROID__
-    // Touch Overlay button 2 = the X face button of the Switch 2 (Remake) layout.
+    // Touch Overlay button 2 = the X face button of the Switch 2 (Remake) layout. The
+    // physical pad's X (mapped to L by the Android default mappings) and the pad's L
+    // button arrive as a BTN_L press, on desktop as well, so both inputs are accepted.
     static bool sJumpHeldPrev = false;
+    bool jumpPressed = false;
+#ifdef __ANDROID__
     bool jumpHeld = TouchOverlay_ButtonPressed(2);
-    bool jumpPressed = jumpHeld && !sJumpHeldPrev;
+    jumpPressed = jumpHeld && !sJumpHeldPrev;
     sJumpHeldPrev = jumpHeld;
+#endif
+    Input* input = &gPlayState->state.input[0];
+    if (CHECK_BTN_ALL(input->press.button, BTN_L)) {
+        jumpPressed = true;
+    }
     if (!jumpPressed) {
         return;
     }
-#else
-    Input* input = &gPlayState->state.input[0];
-    if (!CHECK_BTN_ALL(input->press.button, BTN_L)) {
-        return;
-    }
-#endif
 
     if (!CanManualJump(player, gPlayState)) {
         return;
@@ -104,11 +106,10 @@ static void OnPlayerUpdateManualJump() {
 
     DoManualJump(gPlayState, player);
 
-#ifndef __ANDROID__
     // Suppress the other vanilla BTN_L consumers this frame: the minimap toggle
-    // (z_map_exp.c) runs later, in the draw phase.
+    // (z_map_exp.c) runs later, in the draw phase. This also covers the Android default
+    // mapping of a pad's X face button to L.
     input->press.button &= ~BTN_L;
-#endif
 }
 
 void RegisterManualJump() {

@@ -983,12 +983,16 @@ public class MainActivity extends SDLActivity{
         setupCButtons(buttonDpadLeft, ControllerButtons.BUTTON_DPAD_LEFT);
         setupCButtons(buttonDpadRight, ControllerButtons.BUTTON_DPAD_RIGHT);
 
-        addTouchListener(buttonLB, ControllerButtons.BUTTON_LB, MENU_NAV_NONE);
-        addTouchListener(buttonRB, ControllerButtons.BUTTON_RB, MENU_NAV_NONE);
-        addTouchListener(buttonZL, ControllerButtons.AXIS_LT, MENU_NAV_NONE);
-        addTouchListener(buttonZR, ControllerButtons.AXIS_RT, MENU_NAV_NONE);
+        addTouchListener(buttonLB, ControllerButtons.BUTTON_LB, TOUCH_SLOT_L, MENU_NAV_NONE);
+        // R raises the shield like the N64 R button: it emits the right trigger axis,
+        // which the engine maps to N64 R (shield; ocarina notes in remake-notes mode).
+        addTouchListener(buttonRB, ControllerButtons.AXIS_RT, TOUCH_SLOT_R, MENU_NAV_NONE);
+        addTouchListener(buttonZL, ControllerButtons.AXIS_LT, TOUCH_SLOT_ZL, MENU_NAV_NONE);
+        // ZR uses the equipped item (remake): dedicated raw channel read by the UseItem
+        // enhancement, deliberately invisible to the engine's button mappings.
+        addTouchListener(buttonZR, ControllerButtons.BUTTON_ZR_ITEM, TOUCH_SLOT_ZR, MENU_NAV_NONE);
 
-        addTouchListener(buttonStart, ControllerButtons.BUTTON_START, MENU_NAV_NONE);
+        addTouchListener(buttonStart, ControllerButtons.BUTTON_START, -1, MENU_NAV_NONE);
         // BACK uses nativeGamepadBackPressed directly; setButton(BUTTON_BACK) feeds ImGuiKey_GamepadBack, unreliable when SDL Gamepads list is empty.
         buttonBack.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -1100,15 +1104,15 @@ public class MainActivity extends SDLActivity{
         //   B = put away      -> SDL Y (read by the PutAway enhancement; never rolls)
         //   A = action/roll   -> N64 A via SDL A (hold to dash with Sprint)
         if (layout == TOUCH_FACE_BUTTON_LAYOUT_SWITCH2) {
-            addTouchListener(buttonY, ControllerButtons.BUTTON_B, MENU_NAV_NONE);
-            addTouchListener(buttonX, ControllerButtons.BUTTON_X, MENU_NAV_NONE);
-            addTouchListener(buttonB, ControllerButtons.BUTTON_Y, MENU_NAV_BACK);
-            addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);
+            addTouchListener(buttonY, ControllerButtons.BUTTON_B, TOUCH_SLOT_Y, MENU_NAV_NONE);
+            addTouchListener(buttonX, ControllerButtons.BUTTON_X, TOUCH_SLOT_X, MENU_NAV_NONE);
+            addTouchListener(buttonB, ControllerButtons.BUTTON_Y, TOUCH_SLOT_B, MENU_NAV_BACK);
+            addTouchListener(buttonA, ControllerButtons.BUTTON_A, TOUCH_SLOT_A, MENU_NAV_SELECT);
         } else {
-            addTouchListener(buttonA, ControllerButtons.BUTTON_A, MENU_NAV_SELECT);
-            addTouchListener(buttonB, ControllerButtons.BUTTON_B, MENU_NAV_BACK);
-            addTouchListener(buttonX, ControllerButtons.BUTTON_X, MENU_NAV_NONE);
-            addTouchListener(buttonY, ControllerButtons.BUTTON_Y, MENU_NAV_NONE);
+            addTouchListener(buttonA, ControllerButtons.BUTTON_A, TOUCH_SLOT_A, MENU_NAV_SELECT);
+            addTouchListener(buttonB, ControllerButtons.BUTTON_B, TOUCH_SLOT_B, MENU_NAV_BACK);
+            addTouchListener(buttonX, ControllerButtons.BUTTON_X, TOUCH_SLOT_X, MENU_NAV_NONE);
+            addTouchListener(buttonY, ControllerButtons.BUTTON_Y, TOUCH_SLOT_Y, MENU_NAV_NONE);
         }
     }
 
@@ -1180,23 +1184,140 @@ public class MainActivity extends SDLActivity{
 
     // Function to set a touch listener for each button. navDir injects a menu nav key:
     // MENU_NAV_SELECT (4) = A/select, MENU_NAV_BACK (5) = B/back, MENU_NAV_NONE = none.
-    private void addTouchListener(Button button, int buttonNum, int navDir) {
+    // ---- Touch button assignments (Settings > Controls > Touch Button Assignments) ----
+    // Slots identify the on-screen buttons; the order must match the native side's push.
+    private static final int TOUCH_SLOT_A = 0;
+    private static final int TOUCH_SLOT_B = 1;
+    private static final int TOUCH_SLOT_X = 2;
+    private static final int TOUCH_SLOT_Y = 3;
+    private static final int TOUCH_SLOT_L = 4;
+    private static final int TOUCH_SLOT_ZL = 5;
+    private static final int TOUCH_SLOT_R = 6;
+    private static final int TOUCH_SLOT_ZR = 7;
+    private static final int TOUCH_SLOT_COUNT = 8;
+
+    // Actions a touch button can be assigned to; must match the native action labels.
+    private static final int TOUCH_ACTION_DEFAULT = 0;
+    private static final int TOUCH_ACTION_A = 1;
+    private static final int TOUCH_ACTION_B = 2;
+    private static final int TOUCH_ACTION_JUMP = 3;
+    private static final int TOUCH_ACTION_PUT_AWAY = 4;
+    private static final int TOUCH_ACTION_TARGET = 5;
+    private static final int TOUCH_ACTION_ITEM = 6;
+    private static final int TOUCH_ACTION_CLEFT = 7;
+    private static final int TOUCH_ACTION_CDOWN = 8;
+    private static final int TOUCH_ACTION_CRIGHT = 9;
+    private static final int TOUCH_ACTION_CUP = 10;
+    private static final int TOUCH_ACTION_L = 11;
+    private static final int TOUCH_ACTION_R = 12;
+    private static final int TOUCH_ACTION_START = 13;
+    private static final int TOUCH_ACTION_DUP = 14;
+    private static final int TOUCH_ACTION_DDOWN = 15;
+    private static final int TOUCH_ACTION_DLEFT = 16;
+    private static final int TOUCH_ACTION_DRIGHT = 17;
+    private static final int TOUCH_ACTION_NONE = 18;
+
+    // Current per-slot assignment (slot -> action, 0 = preset default). Written from the
+    // native side via setTouchButtonAssignments, read on the UI thread by touch listeners.
+    private volatile int[] touchButtonAssignments = new int[TOUCH_SLOT_COUNT];
+
+    // Called from native whenever an assignment changes or the app starts up.
+    public void setTouchButtonAssignments(int[] codes) {
+        int[] copy = new int[TOUCH_SLOT_COUNT];
+        if (codes != null) {
+            for (int i = 0; i < TOUCH_SLOT_COUNT && i < codes.length; i++) {
+                copy[i] = codes[i];
+            }
+        }
+        touchButtonAssignments = copy;
+    }
+
+    // Emits the SDL event for a touch button press/release, honouring the per-slot
+    // assignment. The default action keeps the preset's own binding untouched.
+    private void emitTouchButton(int slot, int buttonNum, boolean pressed) {
+        int action = (slot >= 0 && slot < TOUCH_SLOT_COUNT) ? touchButtonAssignments[slot] : TOUCH_ACTION_DEFAULT;
+        if (action == TOUCH_ACTION_DEFAULT) {
+            setButton(buttonNum, pressed);
+            return;
+        }
+        switch (action) {
+            case TOUCH_ACTION_A:
+                setButton(ControllerButtons.BUTTON_A, pressed);
+                break;
+            case TOUCH_ACTION_B:
+                setButton(ControllerButtons.BUTTON_B, pressed);
+                break;
+            case TOUCH_ACTION_JUMP:
+                setButton(ControllerButtons.BUTTON_X, pressed);
+                break;
+            case TOUCH_ACTION_PUT_AWAY:
+                setButton(ControllerButtons.BUTTON_Y, pressed);
+                break;
+            case TOUCH_ACTION_TARGET:
+                setButton(ControllerButtons.AXIS_LT, pressed);
+                break;
+            case TOUCH_ACTION_ITEM:
+                setButton(ControllerButtons.BUTTON_ZR_ITEM, pressed);
+                break;
+            case TOUCH_ACTION_CLEFT:
+                setAxis(ControllerButtons.AXIS_RX, (short) (pressed ? -Short.MAX_VALUE : 0));
+                break;
+            case TOUCH_ACTION_CDOWN:
+                setAxis(ControllerButtons.AXIS_RY, (short) (pressed ? Short.MAX_VALUE : 0));
+                break;
+            case TOUCH_ACTION_CRIGHT:
+                setAxis(ControllerButtons.AXIS_RX, (short) (pressed ? Short.MAX_VALUE : 0));
+                break;
+            case TOUCH_ACTION_CUP:
+                setAxis(ControllerButtons.AXIS_RY, (short) (pressed ? -Short.MAX_VALUE : 0));
+                break;
+            case TOUCH_ACTION_L:
+                setButton(ControllerButtons.BUTTON_LB, pressed);
+                break;
+            case TOUCH_ACTION_R:
+                setButton(ControllerButtons.AXIS_RT, pressed);
+                break;
+            case TOUCH_ACTION_START:
+                setButton(ControllerButtons.BUTTON_START, pressed);
+                break;
+            case TOUCH_ACTION_DUP:
+                setButton(ControllerButtons.BUTTON_DPAD_UP, pressed);
+                break;
+            case TOUCH_ACTION_DDOWN:
+                setButton(ControllerButtons.BUTTON_DPAD_DOWN, pressed);
+                break;
+            case TOUCH_ACTION_DLEFT:
+                setButton(ControllerButtons.BUTTON_DPAD_LEFT, pressed);
+                break;
+            case TOUCH_ACTION_DRIGHT:
+                setButton(ControllerButtons.BUTTON_DPAD_RIGHT, pressed);
+                break;
+            case TOUCH_ACTION_NONE:
+                setButton(ControllerButtons.BUTTON_NONE, pressed);
+                break;
+            default:
+                setButton(buttonNum, pressed);
+                break;
+        }
+    }
+
+    private void addTouchListener(Button button, int buttonNum, int slot, int navDir) {
         button.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        setButton(buttonNum, true);
+                        emitTouchButton(slot, buttonNum, true);
                         if (navDir >= 0) nativeMenuNavKey(navDir, true);
                         setTouchButtonPressed(button, true);
                         return true;
                     case MotionEvent.ACTION_UP:
-                        setButton(buttonNum, false);
+                        emitTouchButton(slot, buttonNum, false);
                         if (navDir >= 0) nativeMenuNavKey(navDir, false);
                         setTouchButtonPressed(button, false);
                         return true;
                     case MotionEvent.ACTION_CANCEL:
-                        setButton(buttonNum, false);
+                        emitTouchButton(slot, buttonNum, false);
                         if (navDir >= 0) nativeMenuNavKey(navDir, false);
                         setTouchButtonPressed(button, false);
                         return true;

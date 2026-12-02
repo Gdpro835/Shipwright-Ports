@@ -14,6 +14,12 @@ public class ControllerButtons {
     public static final int BUTTON_DPAD_DOWN = 12;
     public static final int BUTTON_DPAD_LEFT = 13;
     public static final int BUTTON_DPAD_RIGHT = 14;
+    // Extra raw channels on the 18-button "Touch Overlay" virtual controller. They are
+    // deliberately outside the game controller mapping (which only uses b0..b4, b6,
+    // b7..b8 as stick clicks, b9..b14), so the game engine never sees them; native
+    // enhancements read them directly from the SDL joystick.
+    public static final int BUTTON_ZR_ITEM = 5; // guide: Use Item (ZR) channel
+    public static final int BUTTON_NONE = 7; // left stick click: deliberately inert
 
     // Xbox Axis (Joysticks and Triggers)
     public static final int AXIS_LX = 0;  // Left stick X

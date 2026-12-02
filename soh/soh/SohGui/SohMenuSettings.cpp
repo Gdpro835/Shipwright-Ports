@@ -82,11 +82,67 @@ static void EnableSwitch2RemakeEnhancements() {
     CVarSetInteger(CVAR_ENHANCEMENT("ManualJump"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("Sprint"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("PutAway"), 1);
+    CVarSetInteger(CVAR_ENHANCEMENT("UseItem"), 1);
     Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     ShipInit::Init(CVAR_ENHANCEMENT("ManualJump"));
     ShipInit::Init(CVAR_ENHANCEMENT("Sprint"));
     ShipInit::Init(CVAR_ENHANCEMENT("PutAway"));
+    ShipInit::Init(CVAR_ENHANCEMENT("UseItem"));
 }
+
+#if defined(__ANDROID__)
+// Touch button assignment actions shown in Settings > Controls; the values are pushed
+// to the Android overlay and resolved at press time (MainActivity.emitTouchButton).
+static const std::map<int32_t, const char*> touchButtonActionMap = {
+    { 0, "Preset default" },   { 1, "A (action)" },          { 2, "B (sword)" },
+    { 3, "Jump (remake)" },    { 4, "Put Away (remake)" },   { 5, "Target / Shield (Z)" },
+    { 6, "Use Item (ZR)" },    { 7, "Item C-Left" },         { 8, "Item C-Down" },
+    { 9, "Item C-Right" },     { 10, "Item C-Up" },          { 11, "L (map)" },
+    { 12, "R (shield)" },      { 13, "Start" },              { 14, "D-Pad Up" },
+    { 15, "D-Pad Down" },      { 16, "D-Pad Left" },         { 17, "D-Pad Right" },
+    { 18, "Nothing" },
+};
+
+// Per-slot assignment cvars, in the slot order pushed to MainActivity
+// (A, B, X, Y, L, ZL, R, ZR). Kept as static strings because WidgetInfo stores
+// the cvar pointer.
+static const std::string kTouchAssignCVarNames[8] = {
+    CVAR_PREFIX_SETTING ".TouchControls.Assign.A", CVAR_PREFIX_SETTING ".TouchControls.Assign.B",
+    CVAR_PREFIX_SETTING ".TouchControls.Assign.X", CVAR_PREFIX_SETTING ".TouchControls.Assign.Y",
+    CVAR_PREFIX_SETTING ".TouchControls.Assign.L", CVAR_PREFIX_SETTING ".TouchControls.Assign.ZL",
+    CVAR_PREFIX_SETTING ".TouchControls.Assign.R", CVAR_PREFIX_SETTING ".TouchControls.Assign.ZR",
+};
+static const char* kTouchAssignWidgetNames[8] = { "Touch A Button", "Touch B Button", "Touch X Button",
+                                                  "Touch Y Button", "Touch L Button", "Touch ZL Button",
+                                                  "Touch R Button", "Touch ZR Button" };
+
+static void PushAndroidTouchButtonAssignments() {
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (env == nullptr || activity == nullptr) {
+        return;
+    }
+
+    jclass activityClass = env->GetObjectClass(activity);
+    if (activityClass != nullptr) {
+        jmethodID method = env->GetMethodID(activityClass, "setTouchButtonAssignments", "([I)V");
+        if (method != nullptr) {
+            jint codes[8];
+            for (int i = 0; i < 8; i++) {
+                codes[i] = (jint)CVarGetInteger(kTouchAssignCVarNames[i].c_str(), 0);
+            }
+            jintArray codesArray = env->NewIntArray(8);
+            if (codesArray != nullptr) {
+                env->SetIntArrayRegion(codesArray, 0, 8, codes);
+                env->CallVoidMethod(activity, method, codesArray);
+                env->DeleteLocalRef(codesArray);
+            }
+        }
+        env->DeleteLocalRef(activityClass);
+    }
+    env->DeleteLocalRef(activity);
+}
+#endif
 
 static void SetAndroidTouchControlsDisabled(bool disabled) {
     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
@@ -599,6 +655,24 @@ void SohMenu::AddMenuSettings() {
         .Options(WindowButtonOptions().Tooltip("Enables the separate Bindings Window."));
 
 #if defined(__ANDROID__)
+    // Touch button assignments: every on-screen button can be given any action, so each
+    // button does exactly what its label promises for the player's own scheme.
+    AddWidget(path, "Touch Button Assignments", WIDGET_SEPARATOR_TEXT);
+    for (int slot = 0; slot < 8; slot++) {
+        AddWidget(path, kTouchAssignWidgetNames[slot], WIDGET_CVAR_COMBOBOX)
+            .CVar(kTouchAssignCVarNames[slot].c_str())
+            .Callback([](WidgetInfo& info) { PushAndroidTouchButtonAssignments(); })
+            .Options(ComboboxOptions()
+                         .ComboMap(touchButtonActionMap)
+                         .DefaultIndex(0)
+                         .Tooltip("Choose what this touch button does. \"Preset default\" keeps the selected "
+                                  "touch layout's own behaviour (in Switch 2 (Remake): X jumps, Y attacks, A "
+                                  "acts, B puts away, L opens the map, ZL targets, R raises the shield and ZR "
+                                  "uses the equipped item)."));
+    }
+#endif
+
+#if defined(__ANDROID__)
     // Touch Controls
     path.sidebarName = "Touch Controls";
     path.column = SECTION_COLUMN_1;
@@ -634,6 +708,14 @@ void SohMenu::AddMenuSettings() {
             "Ocarina of Time Switch 2 remake-style put away: press B (Switch 2 (Remake) touch layout) to "
             "stow the sword or held item. Does nothing when nothing is held, so it never rolls or toggles "
             "Navi like the vanilla A button."));
+    AddWidget(path, "Use Item (Remake)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("UseItem"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Ocarina of Time Switch 2 remake-style item use: press ZR to use the equipped item, like the "
+            "remake's item button. ZR repeats the item you used last, falling back to the first equipped "
+            "C-button slot (Left, Down, Right). While the ocarina is out ZR does nothing, so the C-button "
+            "notes stay playable."));
     AddWidget(path, "Sprint (Remake)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("Sprint"))
         .RaceDisable(false)
@@ -733,6 +815,7 @@ void SohMenu::AddMenuSettings() {
     SetAndroidTouchLeftStickFloating(
         CVarGetInteger(CVAR_SETTING("TouchControls.FloatingLeftStick"), 1) != 0);
     SetAndroidTouchControlsDisabled(CVarGetInteger(CVAR_SETTING("TouchControls.Disabled"), 0) != 0);
+    PushAndroidTouchButtonAssignments();
 #endif
 
     // Input Viewer

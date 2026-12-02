@@ -300,6 +300,8 @@ class Switch2ControllerDefaultMappings : public Ship::ControllerDefaultMappings 
     Switch2ControllerDefaultMappings() : ControllerDefaultMappings() {
         auto sdlButtonMappings = GetDefaultSDLButtonToButtonMappings();
         sdlButtonMappings[BTN_L].insert(SDL_CONTROLLER_BUTTON_X);
+        // The remake's R shoulder raises the shield, like the N64's R button.
+        sdlButtonMappings[BTN_R].insert(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
         SetDefaultSDLButtonToButtonMappings(sdlButtonMappings);
     }
 };
