@@ -22,9 +22,23 @@ extern "C" bool TouchOverlay_ButtonPressed(int sdlButton) {
     }
     return touchOverlay != nullptr && SDL_JoystickGetButton(touchOverlay, sdlButton);
 }
+
+extern "C" void TouchOverlay_SetButton(int sdlButton, bool pressed) {
+    static SDL_Joystick* touchOverlay = nullptr;
+    if (touchOverlay == nullptr || !SDL_JoystickGetAttached(touchOverlay) ||
+        SDL_strstr(SDL_JoystickName(touchOverlay), "Touch Overlay") == nullptr) {
+        touchOverlay = FindTouchOverlayJoystick();
+    }
+    if (touchOverlay != nullptr) {
+        SDL_JoystickSetVirtualButton(touchOverlay, sdlButton, pressed ? 1 : 0);
+    }
+}
 #else
 
 extern "C" bool TouchOverlay_ButtonPressed(int sdlButton) {
     return false;
+}
+
+extern "C" void TouchOverlay_SetButton(int sdlButton, bool pressed) {
 }
 #endif

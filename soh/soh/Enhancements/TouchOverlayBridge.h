@@ -20,6 +20,10 @@ extern "C" {
 // controller is not attached.
 bool TouchOverlay_ButtonPressed(int sdlButton);
 
+// Sets the given raw SDL button on the Touch Overlay virtual controller (used by the
+// input editor's press-to-test buttons). No-op on non-Android builds.
+void TouchOverlay_SetButton(int sdlButton, bool pressed);
+
 #ifdef __cplusplus
 }
 #endif

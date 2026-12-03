@@ -8,10 +8,12 @@
 #include "soh/cvar_prefixes.h"
 #ifndef __WIIU__
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h>
+#include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
 #endif
 #ifdef __ANDROID__
 #include <ship/port/mobile/MobileImpl.h>
 #endif
+#include "soh/Enhancements/TouchOverlayBridge.h"
 
 #define SCALE_IMGUI_SIZE(value) ((value / 13.0f) * ImGui::GetFontSize())
 
@@ -469,6 +471,153 @@ void SohInputEditorWindow::DrawButtonLine(const char* buttonName, uint8_t port, 
         DrawButtonLineEditMappingButton(port, bitmask, id);
     }
     DrawButtonLineAddMappingButton(port, bitmask);
+}
+
+// All raw SDL buttons of the Android "Touch Overlay" virtual controller, in device order.
+// The rows the N64 sections above do not show (X, Y, Back, Guide, L3, R3, RB) live here.
+static const std::pair<int, const char*> kTouchOverlayRawButtons[] = {
+    { 0, "A" },      { 1, "B" },       { 2, "X" },       { 3, "Y" },       { 4, "Back" },
+    { 5, "Guide" },  { 6, "Start" },   { 7, "L3" },      { 8, "R3" },      { 9, "LB" },
+    { 10, "RB" },    { 11, "D Up" },   { 12, "D Down" }, { 13, "D Left" }, { 14, "D Right" },
+};
+
+static bool TouchOverlayIsConnected() {
+    auto connectedDeviceManager = Ship::Context::GetInstance()->GetControlDeck()->GetConnectedPhysicalDeviceManager();
+    for (const auto& [instanceId, name] : connectedDeviceManager->GetConnectedSDLGamepadNames()) {
+        if (name.find("Touch Overlay") != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const char* SohInputEditorWindow::TouchOverlayTargetName(N64ButtonMask bitmask) {
+    if (buttonNames.contains(bitmask)) {
+        return (*buttonNames[bitmask]).second;
+    }
+    switch (bitmask) {
+        case BTN_CUSTOM_MODIFIER1:
+            return "M1";
+        case BTN_CUSTOM_MODIFIER2:
+            return "M2";
+        default:
+            return nullptr;
+    }
+}
+
+void SohInputEditorWindow::DrawTouchOverlayRawButtonRow(uint8_t port, int sdlButton, const char* label) {
+    ImGui::NewLine();
+    ImGui::SameLine(SCALE_IMGUI_SIZE(32.0f));
+    DrawInputChip(label);
+    ImGui::SameLine(SCALE_IMGUI_SIZE(86.0f));
+
+    auto controller = Ship::Context::GetInstance()->GetControlDeck()->GetControllerByPort(port);
+
+    // Buttons + D-pad + modifiers. The custom ocarina bitmasks are wider than
+    // CONTROLLERBUTTONS_T (uint16_t) and truncate, so they are not offered here.
+    std::vector<N64ButtonMask> bitmasks(mButtonsBitmasks.begin(), mButtonsBitmasks.end());
+    bitmasks.insert(bitmasks.end(), mDpadBitmasks.begin(), mDpadBitmasks.end());
+    bitmasks.insert(bitmasks.end(), mModifierButtonsBitmasks.begin(), mModifierButtonsBitmasks.end());
+
+    // Chips for every N64 button this raw button currently produces.
+    const std::string rawName = StringHelper::Sprintf("B%d", sdlButton);
+    for (N64ButtonMask bitmask : bitmasks) {
+        for (auto id : mBitmaskToMappingIds[port][bitmask]) {
+            auto mapping = controller->GetButton(bitmask)->GetButtonMappingById(id);
+            auto sdlMapping = std::dynamic_pointer_cast<Ship::SDLButtonToButtonMapping>(mapping);
+            if (sdlMapping == nullptr || sdlMapping->GetPhysicalInputName() != rawName) {
+                continue;
+            }
+            const char* targetName = TouchOverlayTargetName(bitmask);
+
+            ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
+            auto buttonColor = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+            auto buttonHoveredColor = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
+            GetButtonColorsForDeviceType(Ship::PhysicalDeviceType::SDLGamepad, buttonColor, buttonHoveredColor);
+            ImGui::PushStyleColor(ImGuiCol_Button, buttonColor);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, buttonHoveredColor);
+            ImGui::Button(StringHelper::Sprintf("%s %s###touchOverlayTarget%d-%d", ICON_FA_GAMEPAD,
+                                                targetName != nullptr ? targetName : "?", sdlButton, bitmask)
+                              .c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay)) {
+                ImGui::SetTooltip("Touch Overlay \"%s\" is bound to %s.\nRemove it here and bind again to\n"
+                                  "change the target.",
+                                  label, targetName != nullptr ? targetName : "?");
+            }
+            ImGui::PopStyleVar();
+            ImGui::SameLine(0, 0);
+
+            ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(1.0f, 0.5f));
+            if (ImGui::Button(StringHelper::Sprintf("%s###removeTouchOverlayTarget%d-%d", ICON_FA_TIMES, sdlButton,
+                                                    bitmask)
+                                  .c_str(),
+                              ImVec2(ImGui::CalcTextSize(ICON_FA_TIMES).x + SCALE_IMGUI_SIZE(10.0f), 0.0f))) {
+                controller->GetButton(bitmask)->ClearButtonMapping(id);
+            }
+            ImGui::PopStyleVar();
+            ImGui::SameLine(0, SCALE_IMGUI_SIZE(4.0f));
+        }
+    }
+
+    // Bind this raw button to any N64 button, so every on-screen control can keep a
+    // channel of its own instead of reusing another button's.
+    auto popupId = StringHelper::Sprintf("bindTouchOverlayRawPopup##%d", sdlButton);
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(1.0f, 0.5f));
+    if (ImGui::Button(StringHelper::Sprintf("%s###bindTouchOverlayRawButton%d", ICON_FA_PLUS, sdlButton).c_str(),
+                      ImVec2(SCALE_IMGUI_SIZE(20.0f), 0.0f))) {
+        ImGui::OpenPopup(popupId.c_str());
+    }
+    ImGui::PopStyleVar();
+
+    if (ImGui::BeginPopup(popupId.c_str())) {
+        mInputEditorPopupOpen = true;
+        ImGui::Text("Bind Touch Overlay \"%s\"\nto:", label);
+        for (N64ButtonMask bitmask : bitmasks) {
+            const char* targetName = TouchOverlayTargetName(bitmask);
+            if (targetName == nullptr) {
+                continue;
+            }
+            if (ImGui::Selectable(targetName)) {
+                auto mapping = std::make_shared<Ship::SDLButtonToButtonMapping>(port, bitmask, sdlButton);
+                controller->GetButton(bitmask)->AddButtonMapping(mapping);
+                mapping->SaveToConfig();
+                controller->GetButton(bitmask)->SaveButtonMappingIdsToConfig();
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine(0, SCALE_IMGUI_SIZE(4.0f));
+
+    // Press to test: fires the raw button as if its on-screen control were touched.
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(1.0f, 0.5f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.35f, 0.55f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.45f, 0.70f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.25f, 0.55f, 0.85f, 1.0f));
+    ImGui::Button(StringHelper::Sprintf("%s###testTouchOverlayRaw%d", ICON_FA_HAND_POINTER_O, sdlButton).c_str());
+    bool held = ImGui::IsItemActive();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay)) {
+        ImGui::SetTooltip("Hold to press the raw \"%s\" button\nas if you touched its on-screen control.", label);
+    }
+    ImGui::PopStyleVar();
+    TouchOverlay_SetButton(sdlButton, held);
+}
+
+void SohInputEditorWindow::DrawTouchOverlayRawButtons(uint8_t port) {
+    if (!TouchOverlayIsConnected()) {
+        ImGui::Text("Touch Overlay is not connected.");
+        return;
+    }
+    ImGui::Text("Every raw button of the touch overlay.\nBind each one to its own action so no\ntwo on-screen "
+                "buttons share a channel.");
+    for (const auto& [sdlButton, label] : kTouchOverlayRawButtons) {
+        DrawTouchOverlayRawButtonRow(port, sdlButton, label);
+    }
 }
 
 void SohInputEditorWindow::DrawStickDirectionLineAddMappingButton(uint8_t port, uint8_t stick,
@@ -1579,6 +1728,10 @@ void SohInputEditorWindow::DrawLinkTab() {
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_DOWN).c_str(), portIndex, BTN_DDOWN);
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_LEFT).c_str(), portIndex, BTN_DLEFT);
             DrawButtonLine(StringHelper::Sprintf("D %s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_DRIGHT);
+        }
+
+        if (ImGui::CollapsingHeader("Touch Overlay Buttons")) {
+            DrawTouchOverlayRawButtons(portIndex);
         }
 
         if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {

@@ -40,6 +40,10 @@ class SohInputEditorWindow final : public Ship::GuiWindow {
     void DrawButtonLine(const char* buttonName, uint8_t port, N64ButtonMask bitmask, ImVec4 color);
     void DrawButtonLineEditMappingButton(uint8_t port, N64ButtonMask bitmask, std::string id);
     void DrawButtonLineAddMappingButton(uint8_t port, N64ButtonMask bitmask);
+    // Android "Touch Overlay" virtual controller: every raw SDL button of the device,
+    // bindable independently so on-screen buttons never have to share a channel.
+    void DrawTouchOverlayRawButtons(uint8_t port);
+    void DrawTouchOverlayRawButtonRow(uint8_t port, int sdlButton, const char* label);
 
     void DrawStickDirectionLineEditMappingButton(uint8_t port, uint8_t stick, Ship::Direction direction,
                                                  std::string id);
@@ -86,6 +90,7 @@ class SohInputEditorWindow final : public Ship::GuiWindow {
 
     void GetButtonColorsForDeviceType(Ship::PhysicalDeviceType lusIndex, ImVec4& buttonColor,
                                       ImVec4& buttonHoveredColor);
+    const char* TouchOverlayTargetName(N64ButtonMask bitmask);
     void DrawLinkTab();
     void DrawIvanTab();
     void DrawDebugPortTab(uint8_t portIndex, std::string customName = "");
