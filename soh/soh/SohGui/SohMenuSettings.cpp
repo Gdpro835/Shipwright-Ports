@@ -733,6 +733,13 @@ void SohMenu::AddMenuSettings() {
             "D-pad Up/Down sharpen or flatten the current note (the remake's +/− buttons). The X face "
             "button reaches the ocarina through the Touch Overlay, so it only works on the Android touch "
             "preset with the Switch 2 (Remake) layout."));
+    AddWidget(path, "Ocarina Note Streaks", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.NoteStreaks"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Remake-style visual effect: when you sound an ocarina note, ribbons of light in the note's "
+            "color fly across the screen (blue for the A note, yellow for the C-button notes, higher notes "
+            "fly higher). Works for button notes and microphone notes alike."));
     AddWidget(path, "Ocarina Song Menu", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("OcarinaSongMenu"))
         .RaceDisable(false)
