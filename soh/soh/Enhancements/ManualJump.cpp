@@ -1,6 +1,6 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
-#include "soh/Enhancements/TouchOverlayBridge.h"
+#include "soh/Enhancements/CustomButtonState.h"
 #include "soh/ShipInit.hpp"
 #include <soh_assets.h>
 
@@ -20,13 +20,13 @@ extern PlayState* gPlayState;
 // Manual jump from the Ocarina of Time Switch 2 remake: the remake replaces the N64's
 // auto-jump-at-ledges with an on-demand jump button.
 //
-// Input routing: in the Switch 2 (Remake) touch layout the X face button is read
-// directly from the Android "Touch Overlay" virtual controller (SDL button 2) instead
-// of an N64 button, so jumping never collides with vanilla button behaviour (L minimap
-// toggling, ocarina song disabling, ...). The screen L button keeps its vanilla role.
-// On desktop builds the input is the L button press instead; the press bit is cleared
-// after jumping so the minimap toggle (which runs later, in the draw phase) does not
-// fire on the same frame.
+// Input routing: jumping uses the dedicated assignable Jump button (BTN_CUSTOM_JUMP,
+// default-bound to the Touch Overlay's X face button and a physical pad's X), which has
+// a 32-bit bitmask above the N64 pad and therefore never collides with vanilla button
+// behaviour (L minimap toggling, ocarina song disabling, ...). It can be rebound freely
+// in the input editor's Buttons list. The screen L button keeps its vanilla role, and a
+// desktop L press still jumps as well; the press bit is cleared after jumping so the
+// minimap toggle (which runs later, in the draw phase) does not fire on the same frame.
 
 static bool CanManualJump(Player* player, PlayState* play) {
     // Only jump from the ground; mid-air presses are ignored.
@@ -82,16 +82,15 @@ static void OnPlayerUpdateManualJump() {
         return;
     }
 
-    // Touch Overlay button 2 = the X face button of the Switch 2 (Remake) layout. The
-    // physical pad's X (mapped to L by the Android default mappings) and the pad's L
-    // button arrive as a BTN_L press, on desktop as well, so both inputs are accepted.
+    // The assignable Jump button (BTN_CUSTOM_JUMP, bound by default to the Touch
+    // Overlay's X and a pad's X face button) plus the desktop L press. Jump has its own
+    // 32-bit button and never reaches the N64 pad, so it cannot collide with vanilla
+    // behaviour (minimap toggling, ocarina song disabling, ...).
     static bool sJumpHeldPrev = false;
-    bool jumpPressed = false;
-#ifdef __ANDROID__
-    bool jumpHeld = TouchOverlay_ButtonPressed(2);
-    jumpPressed = jumpHeld && !sJumpHeldPrev;
+    bool jumpHeld = CustomButtonHeld(BTN_CUSTOM_JUMP);
+    bool jumpPressed = jumpHeld && !sJumpHeldPrev;
     sJumpHeldPrev = jumpHeld;
-#endif
+
     Input* input = &gPlayState->state.input[0];
     if (CHECK_BTN_ALL(input->press.button, BTN_L)) {
         jumpPressed = true;
@@ -107,8 +106,7 @@ static void OnPlayerUpdateManualJump() {
     DoManualJump(gPlayState, player);
 
     // Suppress the other vanilla BTN_L consumers this frame: the minimap toggle
-    // (z_map_exp.c) runs later, in the draw phase. This also covers the Android default
-    // mapping of a pad's X face button to L.
+    // (z_map_exp.c) runs later, in the draw phase.
     input->press.button &= ~BTN_L;
 }
 

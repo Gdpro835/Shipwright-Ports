@@ -15,6 +15,14 @@
 #define BTN_CUSTOM_OCARINA_PITCH_UP ((CONTROLLERBUTTONS_T)0x00400000)
 #define BTN_CUSTOM_OCARINA_PITCH_DOWN ((CONTROLLERBUTTONS_T)0x00800000)
 
+// Custom assignable buttons (Switch 2 (Remake) actions). They live above the 16-bit N64
+// pad, so they never collide with vanilla buttons: they are their own rows in the input
+// editor's Buttons list, bound by default to the Touch Overlay's X, Y and Guide buttons,
+// and the remake enhancements read them through the control deck.
+#define BTN_CUSTOM_JUMP ((CONTROLLERBUTTONS_T)0x02000000)
+#define BTN_CUSTOM_PUT_AWAY ((CONTROLLERBUTTONS_T)0x04000000)
+#define BTN_CUSTOM_USE_ITEM ((CONTROLLERBUTTONS_T)0x08000000)
+
 #define M_PIf 3.14159265358979323846f
 #define M_PI_2f 1.57079632679489661923f // pi/2
 #define M_SQRT2f 1.41421356237309504880f

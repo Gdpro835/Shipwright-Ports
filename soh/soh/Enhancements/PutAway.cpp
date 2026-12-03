@@ -1,6 +1,6 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
-#include "soh/Enhancements/TouchOverlayBridge.h"
+#include "soh/Enhancements/CustomButtonState.h"
 #include "soh/ShipInit.hpp"
 
 extern "C" {
@@ -23,10 +23,12 @@ void Player_UseItem(PlayState* play, Player* player, s32 item);
 // toggles Navi) when nothing is held; this enhancement runs the vanilla put-away
 // action only when an item is actually in hand, so the button never rolls.
 //
-// Input routing: in the Switch 2 (Remake) touch layout the B face button is read
-// directly from the Android "Touch Overlay" virtual controller (SDL button 3) instead
-// of an N64 button, leaving every vanilla binding untouched. The feature is
-// Android-only; the checkbox lives in Settings > Touch Controls.
+// Input routing: put away uses the dedicated assignable Put Away button
+// (BTN_CUSTOM_PUT_AWAY, default-bound to the Touch Overlay's Y face button, which the
+// Switch 2 (Remake) layout's B button sends). The bitmask sits above the 16-bit N64
+// pad, so it leaves every vanilla binding untouched and can be rebound in the input
+// editor's Buttons list. The feature is Android-only; the checkbox lives in
+// Settings > Touch Controls.
 
 #ifdef __ANDROID__
 static void OnPlayerUpdatePutAway() {
@@ -39,9 +41,8 @@ static void OnPlayerUpdatePutAway() {
         return;
     }
 
-    // Touch Overlay button 3 = the B face button of the Switch 2 (Remake) layout.
     static bool sPutAwayHeldPrev = false;
-    bool putAwayHeld = TouchOverlay_ButtonPressed(3);
+    bool putAwayHeld = CustomButtonHeld(BTN_CUSTOM_PUT_AWAY);
     bool putAwayPressed = putAwayHeld && !sPutAwayHeldPrev;
     sPutAwayHeldPrev = putAwayHeld;
     if (!putAwayPressed) {

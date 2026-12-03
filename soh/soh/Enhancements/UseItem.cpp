@@ -1,6 +1,6 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
-#include "soh/Enhancements/TouchOverlayBridge.h"
+#include "soh/Enhancements/CustomButtonState.h"
 #include "soh/ShipInit.hpp"
 
 extern "C" {
@@ -23,12 +23,13 @@ s32 Player_GetItemOnButton(PlayState* play, s32 index);
 #define CVAR_USE_ITEM_VALUE CVarGetInteger(CVAR_USE_ITEM_NAME, CVAR_USE_ITEM_DEFAULT)
 
 // Use Item from the Ocarina of Time Switch 2 remake: ZR uses the equipped item the way
-// the N64 C-buttons did. The ZR touch button is routed to a dedicated Touch Overlay
-// channel (raw button 5, deliberately left out of the game controller mapping) that
-// only this enhancement reads, so it never collides with the shield (R) or targeting
-// (ZL). The button uses the item on the most recently used C slot, falling back to the
-// first equipped C slot (Left, Down, Right). The feature is Android-only; the checkbox
-// lives in Settings > Touch Controls and it is on by default.
+// the N64 C-buttons did. It uses the dedicated assignable Use Item button
+// (BTN_CUSTOM_USE_ITEM, default-bound to the Touch Overlay's Guide button, which the
+// ZR touch button sends). The bitmask sits above the 16-bit N64 pad, so it never
+// collides with the shield (R) or targeting (ZL), and the button can be rebound in the
+// input editor's Buttons list. The button uses the item on the most recently used C
+// slot, falling back to the first equipped C slot (Left, Down, Right). The feature is
+// Android-only; the checkbox lives in Settings > Touch Controls and it is on by default.
 
 #ifdef __ANDROID__
 // C-slot button indexes into Player_GetItemOnButton: 1 = C-Left, 2 = C-Down, 3 = C-Right.
@@ -61,9 +62,10 @@ static void OnPlayerUpdateUseItem() {
         sLastUsedItemSlot = 3;
     }
 
-    // Touch Overlay raw button 5 = the ZR button of the touch layout (item channel).
+    // The assignable Use Item button (BTN_CUSTOM_USE_ITEM) = the ZR button of the
+    // touch layout (item channel).
     static bool sUseItemHeldPrev = false;
-    bool useItemHeld = TouchOverlay_ButtonPressed(5);
+    bool useItemHeld = CustomButtonHeld(BTN_CUSTOM_USE_ITEM);
     bool useItemPressed = useItemHeld && !sUseItemHeldPrev;
     sUseItemHeldPrev = useItemHeld;
     if (!useItemPressed) {

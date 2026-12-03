@@ -1,0 +1,39 @@
+diff --git a/include/libultraship/libultra/controller.h b/include/libultraship/libultra/controller.h
+index a82cb3d..7eb6551 100644
+--- a/include/libultraship/libultra/controller.h
++++ b/include/libultraship/libultra/controller.h
+@@ -57,7 +57,7 @@
+ #define PFS_ERR_NOPACK 1
+ 
+ #ifndef CONTROLLERBUTTONS_T
+-#define CONTROLLERBUTTONS_T uint16_t
++#define CONTROLLERBUTTONS_T uint32_t
+ #endif
+ 
+ /* Buttons */
+diff --git a/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h b/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
+index 4012924..cd9d54e 100644
+--- a/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
++++ b/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
+@@ -8,7 +8,7 @@
+ namespace Ship {
+ 
+ #ifndef CONTROLLERBUTTONS_T
+-#define CONTROLLERBUTTONS_T uint16_t
++#define CONTROLLERBUTTONS_T uint32_t
+ #endif
+ 
+ class ControllerButtonMapping : virtual public ControllerInputMapping {
+diff --git a/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h b/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
+index 4901e4c..2886407 100644
+--- a/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
++++ b/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
+@@ -8,7 +8,7 @@
+ #include "ControllerAxisDirectionMapping.h"
+ 
+ #ifndef CONTROLLERBUTTONS_T
+-#define CONTROLLERBUTTONS_T uint16_t
++#define CONTROLLERBUTTONS_T uint32_t
+ #endif
+ 
+ #include "ship/controller/controldevice/controller/mapping/keyboard/KeyboardScancodes.h"

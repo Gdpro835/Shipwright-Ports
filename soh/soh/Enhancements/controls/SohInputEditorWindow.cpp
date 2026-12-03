@@ -62,6 +62,9 @@ void SohInputEditorWindow::InitElement() {
     addButtonName(BTN_DDOWN, "D-pad down");
     addButtonName(BTN_DLEFT, "D-pad left");
     addButtonName(BTN_DRIGHT, "D-pad right");
+    addButtonName(BTN_CUSTOM_JUMP, "Jump");
+    addButtonName(BTN_CUSTOM_PUT_AWAY, "Put Away");
+    addButtonName(BTN_CUSTOM_USE_ITEM, "Use Item");
     addButtonName(0, "None");
 }
 
@@ -500,6 +503,12 @@ const char* SohInputEditorWindow::TouchOverlayTargetName(N64ButtonMask bitmask) 
             return "M1";
         case BTN_CUSTOM_MODIFIER2:
             return "M2";
+        case BTN_CUSTOM_JUMP:
+            return "Jump";
+        case BTN_CUSTOM_PUT_AWAY:
+            return "Put Away";
+        case BTN_CUSTOM_USE_ITEM:
+            return "Use Item";
         default:
             return nullptr;
     }
@@ -513,11 +522,15 @@ void SohInputEditorWindow::DrawTouchOverlayRawButtonRow(uint8_t port, int sdlBut
 
     auto controller = Ship::Context::GetInstance()->GetControlDeck()->GetControllerByPort(port);
 
-    // Buttons + D-pad + modifiers. The custom ocarina bitmasks are wider than
-    // CONTROLLERBUTTONS_T (uint16_t) and truncate, so they are not offered here.
+    // Buttons + D-pad + modifiers + the remake's assignable buttons. The custom ocarina
+    // bitmasks are not offered here (their buttons exist, but the ocarina input code
+    // reads the 16-bit pad, which cannot carry them).
+    static const std::vector<N64ButtonMask> kRemakeBitmasks = { BTN_CUSTOM_JUMP, BTN_CUSTOM_PUT_AWAY,
+                                                                BTN_CUSTOM_USE_ITEM };
     std::vector<N64ButtonMask> bitmasks(mButtonsBitmasks.begin(), mButtonsBitmasks.end());
     bitmasks.insert(bitmasks.end(), mDpadBitmasks.begin(), mDpadBitmasks.end());
     bitmasks.insert(bitmasks.end(), mModifierButtonsBitmasks.begin(), mModifierButtonsBitmasks.end());
+    bitmasks.insert(bitmasks.end(), kRemakeBitmasks.begin(), kRemakeBitmasks.end());
 
     // Chips for every N64 button this raw button currently produces.
     const std::string rawName = StringHelper::Sprintf("B%d", sdlButton);
@@ -1721,6 +1734,9 @@ void SohInputEditorWindow::DrawLinkTab() {
                            CHIP_COLOR_N64_YELLOW);
             DrawButtonLine(StringHelper::Sprintf("C %s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_CRIGHT,
                            CHIP_COLOR_N64_YELLOW);
+            DrawButtonLine("Jump (X)", portIndex, BTN_CUSTOM_JUMP);
+            DrawButtonLine("Put Away (Y)", portIndex, BTN_CUSTOM_PUT_AWAY);
+            DrawButtonLine("Use Item (ZR)", portIndex, BTN_CUSTOM_USE_ITEM);
         }
 
         if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {

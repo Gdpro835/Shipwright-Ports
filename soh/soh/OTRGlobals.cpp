@@ -15,6 +15,9 @@
 #include <ship/window/Window.h>
 #include <soh/GameVersions.h>
 #include <spdlog/sinks/rotating_file_sink.h>
+#if defined(__ANDROID__)
+#include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
+#endif
 
 #include "Enhancements/gameconsole.h"
 #ifdef _WIN32
@@ -291,16 +294,18 @@ static bool sohArchiveVersionMatch = false;
 #endif
 
 #if defined(__ANDROID__)
-// Android: additionally map a physical pad's X face button to L in freshly created
-// controller configs, so the Switch 2 (Remake) scheme's jump button (X) works on
-// gamepads too. The Manual Jump enhancement reads its input on L. The vanilla L
-// binding (left shoulder) is kept.
+// Android: freshly created controller configs get the Switch 2 (Remake) pad bindings:
+// the pad's X face button jumps (the Manual Jump enhancement reads its own assignable
+// Jump button instead of L, so the vanilla L binding and the minimap toggle stay put),
+// Y puts items away, and Guide uses the equipped item. The R shoulder raises the
+// shield, like the N64's R button.
 class Switch2ControllerDefaultMappings : public Ship::ControllerDefaultMappings {
   public:
     Switch2ControllerDefaultMappings() : ControllerDefaultMappings() {
         auto sdlButtonMappings = GetDefaultSDLButtonToButtonMappings();
-        sdlButtonMappings[BTN_L].insert(SDL_CONTROLLER_BUTTON_X);
-        // The remake's R shoulder raises the shield, like the N64's R button.
+        sdlButtonMappings[BTN_CUSTOM_JUMP].insert(SDL_CONTROLLER_BUTTON_X);
+        sdlButtonMappings[BTN_CUSTOM_PUT_AWAY].insert(SDL_CONTROLLER_BUTTON_Y);
+        sdlButtonMappings[BTN_CUSTOM_USE_ITEM].insert(SDL_CONTROLLER_BUTTON_GUIDE);
         sdlButtonMappings[BTN_R].insert(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
         SetDefaultSDLButtonToButtonMappings(sdlButtonMappings);
     }
@@ -313,7 +318,8 @@ static std::unordered_map<CONTROLLERBUTTONS_T, std::string> GetDefaultControlDec
         { BTN_A, "A" },     { BTN_B, "B" },         { BTN_L, "L" },         { BTN_R, "R" },
         { BTN_Z, "Z" },     { BTN_START, "Start" }, { BTN_CLEFT, "CLeft" }, { BTN_CRIGHT, "CRight" },
         { BTN_CUP, "CUp" }, { BTN_CDOWN, "CDown" }, { BTN_DLEFT, "DLeft" }, { BTN_DRIGHT, "DRight" },
-        { BTN_DUP, "DUp" }, { BTN_DDOWN, "DDown" },
+        { BTN_DUP, "DUp" }, { BTN_DDOWN, "DDown" }, { BTN_CUSTOM_JUMP, "Jump" },
+        { BTN_CUSTOM_PUT_AWAY, "PutAway" }, { BTN_CUSTOM_USE_ITEM, "UseItem" },
     };
 }
 #endif
@@ -343,6 +349,10 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_NOTE_A4,  BTN_CUSTOM_OCARINA_NOTE_B4,
         BTN_CUSTOM_OCARINA_NOTE_D5,  BTN_CUSTOM_OCARINA_DISABLE_SONGS,
         BTN_CUSTOM_OCARINA_PITCH_UP, BTN_CUSTOM_OCARINA_PITCH_DOWN,
+#if defined(__ANDROID__)
+        // Switch 2 (Remake) assignable buttons (Jump, Put Away, Use Item).
+        BTN_CUSTOM_JUMP, BTN_CUSTOM_PUT_AWAY, BTN_CUSTOM_USE_ITEM,
+#endif
     };
 #if defined(__ANDROID__)
     // Custom default mappings add the Switch 2 (Remake) pad bindings on Android.
@@ -352,6 +362,7 @@ OTRGlobals::OTRGlobals() {
     auto controlDeck = std::make_shared<LUS::ControlDeck>(additionalBitmasks);
 #endif
     context->InitControlDeck(controlDeck);
+
     context->InitResourceManager({ portArchivePath }, {}, 3, true);
     context->InitConsole();
 
@@ -362,6 +373,31 @@ OTRGlobals::OTRGlobals() {
     context->InitWindow(sohFast3dWindow);
 
     SohGui::SetupMenu();
+
+#if defined(__ANDROID__)
+    // Existing controller configs predate the assignable remake buttons, and defaults
+    // are only created for brand-new configs. Bind the Touch Overlay's X, Y and Guide
+    // buttons once so they drive Jump, Put Away and Use Item immediately. Guarded by a
+    // cvar so bindings the player deliberately removed are not recreated on relaunch.
+    if (!CVarGetInteger(CVAR_SETTING("TouchControls.RemakeButtonsBootstrapped"), 0)) {
+        auto controller = controlDeck->GetControllerByPort(0);
+        const std::vector<std::pair<CONTROLLERBUTTONS_T, int32_t>> remakeDefaults = {
+            { BTN_CUSTOM_JUMP, SDL_CONTROLLER_BUTTON_X },
+            { BTN_CUSTOM_PUT_AWAY, SDL_CONTROLLER_BUTTON_Y },
+            { BTN_CUSTOM_USE_ITEM, SDL_CONTROLLER_BUTTON_GUIDE },
+        };
+        for (const auto& [bitmask, sdlButton] : remakeDefaults) {
+            if (controller->GetButton(bitmask)->GetAllButtonMappings().empty()) {
+                auto mapping = std::make_shared<Ship::SDLButtonToButtonMapping>(0, bitmask, sdlButton);
+                controller->GetButton(bitmask)->AddButtonMapping(mapping);
+                mapping->SaveToConfig();
+                controller->GetButton(bitmask)->SaveButtonMappingIdsToConfig();
+            }
+        }
+        CVarSetInteger(CVAR_SETTING("TouchControls.RemakeButtonsBootstrapped"), 1);
+        Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    }
+#endif
 
     if (sohArchiveVersionMatch) {
 
