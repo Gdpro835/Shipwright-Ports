@@ -62,9 +62,9 @@ void SohInputEditorWindow::InitElement() {
     addButtonName(BTN_DDOWN, "D-pad down");
     addButtonName(BTN_DLEFT, "D-pad left");
     addButtonName(BTN_DRIGHT, "D-pad right");
-    addButtonName(BTN_CUSTOM_JUMP, "Jump");
-    addButtonName(BTN_CUSTOM_PUT_AWAY, "Put Away");
-    addButtonName(BTN_CUSTOM_USE_ITEM, "Use Item");
+    addButtonName(BTN_CUSTOM_JUMP, "X");
+    addButtonName(BTN_CUSTOM_PUT_AWAY, "Y");
+    addButtonName(BTN_CUSTOM_USE_ITEM, "ZR");
     addButtonName(0, "None");
 }
 
@@ -504,11 +504,11 @@ const char* SohInputEditorWindow::TouchOverlayTargetName(N64ButtonMask bitmask) 
         case BTN_CUSTOM_MODIFIER2:
             return "M2";
         case BTN_CUSTOM_JUMP:
-            return "Jump";
+            return "X";
         case BTN_CUSTOM_PUT_AWAY:
-            return "Put Away";
+            return "Y";
         case BTN_CUSTOM_USE_ITEM:
-            return "Use Item";
+            return "ZR";
         default:
             return nullptr;
     }
@@ -1734,9 +1734,9 @@ void SohInputEditorWindow::DrawLinkTab() {
                            CHIP_COLOR_N64_YELLOW);
             DrawButtonLine(StringHelper::Sprintf("C %s", ICON_FA_ARROW_RIGHT).c_str(), portIndex, BTN_CRIGHT,
                            CHIP_COLOR_N64_YELLOW);
-            DrawButtonLine("Jump (X)", portIndex, BTN_CUSTOM_JUMP);
-            DrawButtonLine("Put Away (Y)", portIndex, BTN_CUSTOM_PUT_AWAY);
-            DrawButtonLine("Use Item (ZR)", portIndex, BTN_CUSTOM_USE_ITEM);
+            DrawButtonLine("X", portIndex, BTN_CUSTOM_JUMP);
+            DrawButtonLine("Y", portIndex, BTN_CUSTOM_PUT_AWAY);
+            DrawButtonLine("ZR", portIndex, BTN_CUSTOM_USE_ITEM);
         }
 
         if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
