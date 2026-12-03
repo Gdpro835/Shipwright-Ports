@@ -733,6 +733,13 @@ void SohMenu::AddMenuSettings() {
             "D-pad Up/Down sharpen or flatten the current note (the remake's +/− buttons). The X face "
             "button reaches the ocarina through the Touch Overlay, so it only works on the Android touch "
             "preset with the Switch 2 (Remake) layout."));
+    AddWidget(path, "Ocarina Note Pop (Remake)", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SETTING("CustomOcarina.NotePop"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Remake-style visual effect: each time Link sounds an ocarina note, a faint magical circle of "
+            "air pops into existence around him and expands. Higher notes pop slightly smaller. Works for "
+            "button notes and microphone notes alike."));
     AddWidget(path, "Ocarina Song Menu", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("OcarinaSongMenu"))
         .RaceDisable(false)
