@@ -81,10 +81,9 @@ class MicOcarinaOverlayWindow final : public Ship::GuiWindow {
     void DrawElement() override {
         const bool micEnabled = CVarGetInteger(CVAR_SETTING("CustomOcarina.Microphone"), 0) != 0;
         const bool showStreaks = CVarGetInteger(CVAR_SETTING("CustomOcarina.MicVisual"), 0) != 0;
-        const bool noteStreaks = CVarGetInteger(CVAR_SETTING("CustomOcarina.NoteStreaks"), 1) != 0;
         // The status icon is shown by default (also when the microphone is off) so players discover the feature.
         const bool showStatus = CVarGetInteger(CVAR_SETTING("CustomOcarina.MicHideStatus"), 0) == 0;
-        if (showStreaks || showStatus || noteStreaks) {
+        if (showStreaks || showStatus) {
             MicOcarinaOverlay_Draw(micEnabled, showStreaks, showStatus);
         }
     }

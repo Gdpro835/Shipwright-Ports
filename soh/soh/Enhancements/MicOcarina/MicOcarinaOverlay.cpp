@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <mutex>
 #include <vector>
 
 // Definida em code_800EC960.c: true enquanto o ocarina está em uso (tocar livre, ensinar canção, etc).
@@ -29,11 +28,6 @@ struct Streak {
 std::vector<Streak> gStreaks;
 float gSpawnAcc = 0.0f;
 
-// SoH: nota-press bursts are queued from the audio thread (code_800EC960.c) and consumed
-// on the draw thread, so gStreaks itself is only ever touched on the draw thread.
-std::mutex gPendingNoteMutex;
-std::vector<int> gPendingNoteStreaks;
-
 float Rand01() {
     return static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
 }
@@ -48,30 +42,10 @@ ImU32 ColorForNote(int note) {
     return IM_COL32(210, 210, 210, 0); // som captado, mas não é uma nota válida
 }
 
-// "Pista" de cada nota: notas mais agudas passam mais alto na tela.
-float LaneForNote(int note) {
-    return note >= 0 ? 0.52f - 0.06f * static_cast<float>(note) : 0.22f + 0.30f * Rand01();
-}
+void DrawStreaks(ImGuiIO& io, float dt, float level, int note) {
+    const float W = io.DisplaySize.x;
+    const float H = io.DisplaySize.y;
 
-// SoH: burst de fitas de luz ao tocar uma nota (estilo remake). Draw thread only.
-void SpawnNoteBurst(int note) {
-    const int count = 3;
-    for (int i = 0; i < count; i++) {
-        if (gStreaks.size() >= 96) {
-            break;
-        }
-        Streak s;
-        s.y = LaneForNote(note) + (Rand01() - 0.5f) * 0.04f;
-        s.len = 0.06f + 0.10f * Rand01();
-        s.x = -0.02f - 0.06f * Rand01(); // escadinha: as fitas entram em sequência
-        s.speed = 0.6f + 0.5f * Rand01();
-        s.bright = 1.0f;
-        s.rgb = ColorForNote(note);
-        gStreaks.push_back(s);
-    }
-}
-
-void SpawnMicStreaks(float dt, float level, int note) {
     if (level > 0.0f) {
         gSpawnAcc += dt * (12.0f + 38.0f * level);
         while (gSpawnAcc >= 1.0f) {
@@ -80,7 +54,9 @@ void SpawnMicStreaks(float dt, float level, int note) {
                 break;
             }
             Streak s;
-            s.y = LaneForNote(note) + (Rand01() - 0.5f) * 0.03f;
+            // Cada nota tem sua "pista": notas mais agudas passam mais alto na tela.
+            float lane = note >= 0 ? 0.52f - 0.06f * static_cast<float>(note) : 0.22f + 0.30f * Rand01();
+            s.y = lane + (Rand01() - 0.5f) * 0.03f;
             s.len = 0.05f + 0.09f * Rand01();
             s.x = -0.02f + 0.2f * Rand01();
             s.speed = 0.55f + 0.6f * Rand01();
@@ -91,9 +67,7 @@ void SpawnMicStreaks(float dt, float level, int note) {
     } else {
         gSpawnAcc = 0.0f;
     }
-}
 
-void MoveAndDrawStreaks(ImGuiIO& io, float dt) {
     if (gStreaks.empty()) {
         return;
     }
@@ -113,9 +87,9 @@ void MoveAndDrawStreaks(ImGuiIO& io, float dt) {
         const ImU32 rgb = s.rgb & 0x00FFFFFF;
         const ImU32 head = rgb | (static_cast<ImU32>(a) << IM_COL32_A_SHIFT);
         const ImU32 tail = rgb; // alpha 0
-        const float x1 = s.x * io.DisplaySize.x;
-        const float x0 = (s.x - s.len) * io.DisplaySize.x;
-        const float y = s.y * io.DisplaySize.y;
+        const float x1 = s.x * W;
+        const float x0 = (s.x - s.len) * W;
+        const float y = s.y * H;
         dl->AddRectFilledMultiColor(ImVec2(x0, y - thick * 0.5f), ImVec2(x1, y + thick * 0.5f), tail, head, head, tail);
     }
 }
@@ -167,10 +141,6 @@ void MicOcarinaOverlay_Draw(bool micEnabled, bool showStreaks, bool showStatus) 
     if (!AudioOcarina_IsActive()) {
         gStreaks.clear();
         gSpawnAcc = 0.0f;
-        {
-            std::lock_guard<std::mutex> lock(gPendingNoteMutex);
-            gPendingNoteStreaks.clear();
-        }
         return;
     }
 
@@ -179,35 +149,12 @@ void MicOcarinaOverlay_Draw(bool micEnabled, bool showStreaks, bool showStatus) 
     const float level = micEnabled ? MicOcarina_GetLevel() : 0.0f;
 
     if (showStreaks && micEnabled) {
-        SpawnMicStreaks(dt, level, MicOcarina_GetNote());
+        DrawStreaks(io, dt, level, MicOcarina_GetNote());
     } else {
+        gStreaks.clear();
         gSpawnAcc = 0.0f;
     }
-
-    // SoH: consume the note-press bursts queued by the ocarina input code (audio thread).
-    std::vector<int> pendingNotes;
-    {
-        std::lock_guard<std::mutex> lock(gPendingNoteMutex);
-        pendingNotes.swap(gPendingNoteStreaks);
-    }
-    for (int note : pendingNotes) {
-        SpawnNoteBurst(note);
-    }
-
-    MoveAndDrawStreaks(io, dt);
-
     if (showStatus) {
         DrawStatus(io, micEnabled, level);
-    }
-}
-
-void MicOcarinaOverlay_NoteStreak(int noteIdx) {
-    int note = noteIdx & 0x1F; // remove os modificadores de sustenido (0x80) e bemol (0x40)
-    if (note < 0 || note > 4) {
-        return;
-    }
-    std::lock_guard<std::mutex> lock(gPendingNoteMutex);
-    if (gPendingNoteStreaks.size() < 16) {
-        gPendingNoteStreaks.push_back(note);
     }
 }

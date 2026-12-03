@@ -7,7 +7,6 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/TouchOverlayBridge.h"
 #include "soh/Enhancements/MicOcarina/MicOcarina.h"
-#include "soh/Enhancements/MicOcarina/MicOcarinaOverlay.h"
 
 // TODO: can these macros be shared between files? code_800F9280 seems to use
 // versions without any casts...
@@ -1873,11 +1872,6 @@ void func_800ED458(s32 arg0) {
         }
 
         if ((sCurOcarinaBtnVal != 0xFF) && (sPrevOcarinaNoteVal != sCurOcarinaBtnVal)) {
-            // SoH: remake-style light ribbons whenever the player sounds a note
-            // (buttons, Touch Overlay or microphone alike; still shown with MicMute).
-            if (CVarGetInteger(CVAR_SETTING("CustomOcarina.NoteStreaks"), 1)) {
-                MicOcarinaOverlay_NoteStreak(sCurOcarinaBtnIdx & 0x1F);
-            }
             Audio_QueueCmdS8(0x6 << 24 | SEQ_PLAYER_SFX << 16 | 0xD07, D_80130F10 - 1);
             Audio_QueueCmdS8(0x6 << 24 | SEQ_PLAYER_SFX << 16 | 0xD05, sCurOcarinaBtnVal);
             // SoH: with "Mute In-Game Ocarina" the notes played on the real instrument are not echoed by the game
