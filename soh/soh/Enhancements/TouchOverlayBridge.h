@@ -10,6 +10,7 @@
 //   0 = A, 1 = B, 2 = X, 3 = Y, 9 = L1, 10 = R1, 11..14 = D-pad.
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,6 +20,11 @@ extern "C" {
 // virtual controller. Always false on non-Android builds or when the overlay
 // controller is not attached.
 bool TouchOverlay_ButtonPressed(int sdlButton);
+
+// Returns true while the given control deck button (e.g. BTN_CUSTOM_PUT_AWAY) is held
+// on port 0, through any of its bindings (gamepad, keyboard or mouse). Always false on
+// non-Android builds.
+bool CustomDeckButtonHeld(uint32_t bitmask);
 
 // Sets the given raw SDL button on the Touch Overlay virtual controller (used by the
 // input editor's press-to-test buttons). No-op on non-Android builds.

@@ -37,3 +37,14 @@ index 4901e4c..2886407 100644
  #endif
  
  #include "ship/controller/controldevice/controller/mapping/keyboard/KeyboardScancodes.h"
+diff --git a/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h b/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h
+index 3f8a7b3..dfb9e60 100644
+--- a/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h
++++ b/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h
+@@ -12,5 +12,6 @@ class SDLButtonToButtonMapping final : public SDLButtonToAnyMapping, public Cont
+     void EraseFromConfig() override;
+     std::string GetPhysicalDeviceName() override;
+     std::string GetPhysicalInputName() override;
++    int32_t GetSdlControllerButton() { return mControllerButton; }
+ };
+ } // namespace Ship

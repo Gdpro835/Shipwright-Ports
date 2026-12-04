@@ -1268,11 +1268,13 @@ void Audio_OcaUpdateBtnMap(bool customControls) {
     if (remakeNotes) {
         // Ocarina of Time Switch 2 remake note layout: L, R, A, Y and X play the notes.
         // D4 (N64 A) moved to L, F4 (N64 C-Down) moved to R, A4 (N64 C-Right) moved to A,
-        // B4 (N64 C-Left) moved to B (the touch layout's Y button sends N64 B), and
-        // D5 comes from the Touch Overlay's X face button, injected in Audio_GetOcaInput
-        // as the custom note button. D-pad Up/Down act as sharp/flat (see func_800ED458).
+        // B4 (N64 C-Left) moved to Y — the remake's put-away button, which is the
+        // assignable Put Away row (BTN_CUSTOM_PUT_AWAY; the touch layout's Y face button
+        // is bound to it, see Audio_GetOcaInput for how its state reaches the notes). D5
+        // comes from the Touch Overlay's X face button. D-pad Up/Down act as sharp/flat
+        // (see func_800ED458).
         sOcarinaD5BtnMap = BTN_CUSTOM_OCARINA_NOTE_D5;
-        sOcarinaB4BtnMap = BTN_B;
+        sOcarinaB4BtnMap = BTN_CUSTOM_PUT_AWAY;
         sOcarinaA4BtnMap = BTN_A;
         sOcarinaF4BtnMap = BTN_R;
         sOcarinaD4BtnMap = BTN_L;
@@ -1319,6 +1321,12 @@ void Audio_GetOcaInput(void) {
     // custom note button because no vanilla N64 button matches it.
     if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0) && TouchOverlay_ButtonPressed(2)) {
         sCurOcarinaBtnPress |= BTN_CUSTOM_OCARINA_NOTE_D5;
+    }
+    // The Y note (B4) sits on the assignable Put Away button (BTN_CUSTOM_PUT_AWAY), a
+    // 32-bit deck button that cannot travel through the 16-bit pad, so its state is
+    // injected here as well.
+    if (CVarGetInteger(CVAR_SETTING("CustomOcarina.RemakeNotes"), 0) && CustomDeckButtonHeld(BTN_CUSTOM_PUT_AWAY)) {
+        sCurOcarinaBtnPress |= BTN_CUSTOM_PUT_AWAY;
     }
     sPrevOcarinaBtnPress = sp18;
     sCurOcaStick.x = input->rel.stick_x;

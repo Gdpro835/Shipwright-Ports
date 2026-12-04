@@ -375,12 +375,21 @@ OTRGlobals::OTRGlobals() {
     SohGui::SetupMenu();
 
 #if defined(__ANDROID__)
-    // Existing controller configs predate the assignable remake buttons, and defaults
-    // are only created for brand-new configs. Bind the Touch Overlay's X, Y and Guide
-    // buttons once so they drive Jump, Put Away and Use Item immediately. Guarded by a
-    // cvar so bindings the player deliberately removed are not recreated on relaunch.
-    if (!CVarGetInteger(CVAR_SETTING("TouchControls.RemakeButtonsBootstrapped"), 0)) {
+    // Existing controller configs predate the assignable remake buttons: defaults are
+    // only created for brand-new configs, and one old default pressed L with the Touch
+    // Overlay's X (minimap toggling, Navi). Migrate once, so the X face button is the
+    // Jump row (not L), and X, Y and Guide drive Jump, Put Away and Use Item. The
+    // default bindings are only recreated when their button has none, so bindings the
+    // player deliberately removed are not recreated on relaunch.
+    if (!CVarGetInteger(CVAR_SETTING("TouchControls.RemakeButtonsMigrated"), 0)) {
         auto controller = controlDeck->GetControllerByPort(0);
+        const auto lMappings = controller->GetButton(BTN_L)->GetAllButtonMappings();
+        for (const auto& [id, mapping] : lMappings) {
+            auto sdlMapping = std::dynamic_pointer_cast<Ship::SDLButtonToButtonMapping>(mapping);
+            if (sdlMapping != nullptr && sdlMapping->GetSdlControllerButton() == SDL_CONTROLLER_BUTTON_X) {
+                controller->GetButton(BTN_L)->ClearButtonMapping(id);
+            }
+        }
         const std::vector<std::pair<CONTROLLERBUTTONS_T, int32_t>> remakeDefaults = {
             { BTN_CUSTOM_JUMP, SDL_CONTROLLER_BUTTON_X },
             { BTN_CUSTOM_PUT_AWAY, SDL_CONTROLLER_BUTTON_Y },
@@ -394,7 +403,7 @@ OTRGlobals::OTRGlobals() {
                 controller->GetButton(bitmask)->SaveButtonMappingIdsToConfig();
             }
         }
-        CVarSetInteger(CVAR_SETTING("TouchControls.RemakeButtonsBootstrapped"), 1);
+        CVarSetInteger(CVAR_SETTING("TouchControls.RemakeButtonsMigrated"), 1);
         Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
 #endif
