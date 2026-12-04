@@ -28,6 +28,8 @@
 #include "soh/Network/Anchor/Anchor.h"
 #include "soh/Enhancements/OcarinaSongMenu/OcarinaSongMenu.h"
 #include "soh/Enhancements/MicOcarina/MicOcarinaOverlay.h"
+#include "soh/Enhancements/RemakeControls/RemakeControls.h"
+#include "soh/Enhancements/Sprint/Sprint.h"
 
 namespace SohGui {
 
@@ -86,6 +88,10 @@ class MicOcarinaOverlayWindow final : public Ship::GuiWindow {
         if (showStreaks || showStatus) {
             MicOcarinaOverlay_Draw(micEnabled, showStreaks, showStatus);
         }
+        // Remake controls (SoH): the focused item in the corner and the item carousel strip.
+        RemakeControlsOverlay_Draw();
+        // SOH [Enhancement] Sprint: stamina bar (only draws while stamina is enabled).
+        Sprint_DrawStaminaBar();
     }
 };
 

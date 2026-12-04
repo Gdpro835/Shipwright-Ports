@@ -137,11 +137,11 @@ tasks.register("applyLibultrashipAndroidPatch") {
 
         // 32-bit controller button bitmasks (custom assignable buttons live above the 16-bit N64 pad).
         def mappingHeader = file("${libultrashipDir}/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h")
-        if (!mappingHeader.text.contains("CONTROLLERBUTTONS_T uint32_t")) {
+        if (!mappingHeader.text.contains("CONTROLLERBUTTONS_T uint64_t")) {
             exec {
                 workingDir libultrashipDir
                 commandLine "git", "apply", "--ignore-whitespace", "--whitespace=nowarn",
-                        "../patches/libultraship-controllerbuttons-32bit.patch"
+                        "../patches/libultraship-controllerbuttons-64bit.patch"
             }
         }
     }

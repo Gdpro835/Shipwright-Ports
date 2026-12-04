@@ -1,6 +1,7 @@
 #include <libultraship/bridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/CustomButtonState.h"
+#include "soh/Enhancements/RemakeControls/RemakeControls.h"
 #include "soh/ShipInit.hpp"
 
 extern "C" {
@@ -42,6 +43,11 @@ static void OnPlayerUpdatePutAway() {
     }
 
     static bool sPutAwayHeldPrev = false;
+    // While the item carousel is open the Put Away button sorts the strip instead.
+    if (RemakeControls_IsCarouselOpen()) {
+        sPutAwayHeldPrev = CustomButtonHeld(BTN_CUSTOM_PUT_AWAY);
+        return;
+    }
     bool putAwayHeld = CustomButtonHeld(BTN_CUSTOM_PUT_AWAY);
     bool putAwayPressed = putAwayHeld && !sPutAwayHeldPrev;
     sPutAwayHeldPrev = putAwayHeld;

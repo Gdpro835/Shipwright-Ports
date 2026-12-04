@@ -8,6 +8,7 @@
 
 #include "soh/frame_interpolation.h"
 #include "soh/Enhancements/controls/Mouse.h"
+#include "soh/Enhancements/Sprint/Sprint.h"
 
 #ifdef __ANDROID__
 extern bool Ship_Mobile_HasTouchCameraInput(void);
@@ -7714,6 +7715,10 @@ Vec3s Camera_Update(Camera* camera) {
         View_SetScale(&camera->play->view, 0.79f);
     } else {
         View_SetScale(&camera->play->view, 1.0f);
+    }
+    // SOH [Enhancement] Sprint: slightly wider field of view while sprinting (main camera only)
+    if (camera->thisIdx == 0) {
+        viewFov += Sprint_GetFovBoost();
     }
     camera->play->view.fovy = viewFov;
     func_800AA358(&camera->play->view, &viewEye, &viewAt, &viewUp);

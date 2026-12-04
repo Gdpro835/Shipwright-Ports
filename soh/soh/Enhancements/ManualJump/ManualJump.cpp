@@ -11,6 +11,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/ShipInit.hpp"
 #include "ManualJump.h"
+#include "soh/Enhancements/RemakeControls/RemakeControls.h"
 #include <SDL2/SDL.h>
 
 extern "C" {
@@ -51,8 +52,8 @@ static bool ManualVaultMode() {
 }
 
 static bool CanManualJump(Player* player, PlayState* play, Input* input) {
-    if (!ManualJumpEnabled() || player == nullptr || play == nullptr || input == nullptr ||
-        player != GET_PLAYER(play) ||
+    if (!ManualJumpEnabled() || RemakeControls_IsCarouselOpen() || player == nullptr || play == nullptr ||
+        input == nullptr || player != GET_PLAYER(play) ||
         (player->actionFunc != Player_Action_Idle && player->actionFunc != Player_Action_80842180)) {
         return false;
     }

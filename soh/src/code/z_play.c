@@ -9,6 +9,7 @@
 #include <overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h>
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/RemakeControls/RemakeControls.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/SaveManager.h"
@@ -693,10 +694,17 @@ void Play_Init(GameState* thisx) {
     gPlayState->nextEntranceIndex = gSaveContext.entranceIndex;
 }
 
+// Remake controls (SoH): is 1 while the item carousel freezes the world. Interface_Draw (z_parameter.c) reads it to
+// stop the on-screen timers (Dampe race, timed quests, etc.).
+s32 gRemakeCarouselFrozen = 0;
+
 void Play_Update(PlayState* play) {
     Input* input = play->state.input;
     s32 isPaused;
+    s32 remakeFrozen = 0; // Remake controls (SoH): item carousel open
     s32 pad1;
+
+    gRemakeCarouselFrozen = 0;
 
     if ((SREG(1) < 0) || (DREG(0) != 0)) {
         SREG(1) = 0;
@@ -1156,6 +1164,13 @@ void Play_Update(PlayState* play) {
             PLAY_LOG(3551);
             isPaused = (play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0);
 
+            // Remake controls (SoH): the item carousel pauses the world by reusing isPaused
+            if (RemakeControls_UpdateCarousel(play, isPaused)) {
+                isPaused = true;
+                remakeFrozen = 1;
+                gRemakeCarouselFrozen = 1;
+            }
+
             PLAY_LOG(3555);
             AnimationContext_Reset(&play->animationCtx);
 
@@ -1284,7 +1299,10 @@ void Play_Update(PlayState* play) {
             PLAY_LOG(3737);
 
             PLAY_LOG(3742);
-            Interface_Update(play);
+            // Remake controls (SoH): with the carousel open, timers, magic and HUD stay frozen
+            if (!remakeFrozen) {
+                Interface_Update(play);
+            }
 
             PLAY_LOG(3765);
             AnimationContext_Update(play, &play->animationCtx);

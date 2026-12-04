@@ -17,6 +17,7 @@
 #include <spdlog/sinks/rotating_file_sink.h>
 #if defined(__ANDROID__)
 #include <ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h>
+#include <ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h>
 #endif
 
 #include "Enhancements/gameconsole.h"
@@ -308,6 +309,12 @@ class Switch2ControllerDefaultMappings : public Ship::ControllerDefaultMappings 
         sdlButtonMappings[BTN_CUSTOM_USE_ITEM].insert(SDL_CONTROLLER_BUTTON_GUIDE);
         sdlButtonMappings[BTN_R].insert(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
         SetDefaultSDLButtonToButtonMappings(sdlButtonMappings);
+        // The right trigger is the remake's item scroll (the Item Next row), not the
+        // shield; the shield stays on the right bumper (and rides with ZL targeting).
+        auto sdlAxisMappings = GetDefaultSDLAxisDirectionToButtonMappings();
+        sdlAxisMappings.erase(BTN_R);
+        sdlAxisMappings[BTN_CUSTOM_ITEM_NEXT] = { { SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 1 } };
+        SetDefaultSDLAxisDirectionToButtonMappings(sdlAxisMappings);
     }
 };
 
@@ -320,6 +327,8 @@ static std::unordered_map<CONTROLLERBUTTONS_T, std::string> GetDefaultControlDec
         { BTN_CUP, "CUp" }, { BTN_CDOWN, "CDown" }, { BTN_DLEFT, "DLeft" }, { BTN_DRIGHT, "DRight" },
         { BTN_DUP, "DUp" }, { BTN_DDOWN, "DDown" }, { BTN_CUSTOM_JUMP, "Jump" },
         { BTN_CUSTOM_PUT_AWAY, "PutAway" }, { BTN_CUSTOM_USE_ITEM, "UseItem" },
+        { BTN_CUSTOM_SPRINT, "Sprint" },    { BTN_CUSTOM_ITEM_PREV, "ItemPrev" },
+        { BTN_CUSTOM_ITEM_NEXT, "ItemNext" },
     };
 }
 #endif
@@ -350,8 +359,10 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_NOTE_D5,  BTN_CUSTOM_OCARINA_DISABLE_SONGS,
         BTN_CUSTOM_OCARINA_PITCH_UP, BTN_CUSTOM_OCARINA_PITCH_DOWN,
         // Switch 2 (Remake) assignable buttons (Jump, Put Away, Use Item); the X / Y /
-        // ZR rows in the input editor's Buttons list.
+        // ZR rows in the input editor's Buttons list. Item Prev / Item Next drive the
+        // remake item carousel and Sprint is the gameplay-overhaul sprint button.
         BTN_CUSTOM_JUMP, BTN_CUSTOM_PUT_AWAY, BTN_CUSTOM_USE_ITEM,
+        BTN_CUSTOM_SPRINT, BTN_CUSTOM_ITEM_PREV, BTN_CUSTOM_ITEM_NEXT,
     };
 #if defined(__ANDROID__)
     // Custom default mappings add the Switch 2 (Remake) pad bindings on Android.
@@ -403,6 +414,42 @@ OTRGlobals::OTRGlobals() {
             }
         }
         CVarSetInteger(CVAR_SETTING("TouchControls.RemakeButtonsMigrated"), 1);
+        Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    }
+
+    // With Modern Item Switching the right trigger is the Item Next row: configs made
+    // before it existed have the right trigger bound to the shield (R). Move the axis
+    // binding over once, keep a bumper binding on R so the shield stays reachable on
+    // pads, and make sure Item Next owns the right trigger. Guarded by its own cvar.
+    if (!CVarGetInteger(CVAR_SETTING("TouchControls.RemakeControlsMigrated"), 0)) {
+        auto controller = controlDeck->GetControllerByPort(0);
+        const auto rMappings = controller->GetButton(BTN_R)->GetAllButtonMappings();
+        bool rHasButtonMapping = false;
+        for (const auto& [id, mapping] : rMappings) {
+            if (std::dynamic_pointer_cast<Ship::SDLButtonToButtonMapping>(mapping) != nullptr) {
+                rHasButtonMapping = true;
+                continue;
+            }
+            auto axisMapping = std::dynamic_pointer_cast<Ship::SDLAxisDirectionToButtonMapping>(mapping);
+            if (axisMapping != nullptr && axisMapping->GetSdlControllerAxis() == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&
+                axisMapping->GetAxisDirection() == Ship::POSITIVE) {
+                controller->GetButton(BTN_R)->ClearButtonMapping(id);
+            }
+        }
+        if (!rHasButtonMapping) {
+            auto mapping = std::make_shared<Ship::SDLButtonToButtonMapping>(0, BTN_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+            controller->GetButton(BTN_R)->AddButtonMapping(mapping);
+            mapping->SaveToConfig();
+            controller->GetButton(BTN_R)->SaveButtonMappingIdsToConfig();
+        }
+        if (controller->GetButton(BTN_CUSTOM_ITEM_NEXT)->GetAllButtonMappings().empty()) {
+            auto mapping = std::make_shared<Ship::SDLAxisDirectionToButtonMapping>(
+                0, BTN_CUSTOM_ITEM_NEXT, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 1);
+            controller->GetButton(BTN_CUSTOM_ITEM_NEXT)->AddButtonMapping(mapping);
+            mapping->SaveToConfig();
+            controller->GetButton(BTN_CUSTOM_ITEM_NEXT)->SaveButtonMappingIdsToConfig();
+        }
+        CVarSetInteger(CVAR_SETTING("TouchControls.RemakeControlsMigrated"), 1);
         Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
 #endif

@@ -1,5 +1,5 @@
 diff --git a/include/libultraship/libultra/controller.h b/include/libultraship/libultra/controller.h
-index a82cb3d..7eb6551 100644
+index a82cb3d..6884823 100644
 --- a/include/libultraship/libultra/controller.h
 +++ b/include/libultraship/libultra/controller.h
 @@ -57,7 +57,7 @@
@@ -7,12 +7,12 @@ index a82cb3d..7eb6551 100644
  
  #ifndef CONTROLLERBUTTONS_T
 -#define CONTROLLERBUTTONS_T uint16_t
-+#define CONTROLLERBUTTONS_T uint32_t
++#define CONTROLLERBUTTONS_T uint64_t
  #endif
  
  /* Buttons */
 diff --git a/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h b/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
-index 4012924..cd9d54e 100644
+index 4012924..0c169ac 100644
 --- a/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
 +++ b/include/ship/controller/controldevice/controller/mapping/ControllerButtonMapping.h
 @@ -8,7 +8,7 @@
@@ -20,12 +20,12 @@ index 4012924..cd9d54e 100644
  
  #ifndef CONTROLLERBUTTONS_T
 -#define CONTROLLERBUTTONS_T uint16_t
-+#define CONTROLLERBUTTONS_T uint32_t
++#define CONTROLLERBUTTONS_T uint64_t
  #endif
  
  class ControllerButtonMapping : virtual public ControllerInputMapping {
 diff --git a/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h b/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
-index 4901e4c..2886407 100644
+index 4901e4c..a903e9b 100644
 --- a/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
 +++ b/include/ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h
 @@ -8,7 +8,7 @@
@@ -33,10 +33,22 @@ index 4901e4c..2886407 100644
  
  #ifndef CONTROLLERBUTTONS_T
 -#define CONTROLLERBUTTONS_T uint16_t
-+#define CONTROLLERBUTTONS_T uint32_t
++#define CONTROLLERBUTTONS_T uint64_t
  #endif
  
  #include "ship/controller/controldevice/controller/mapping/keyboard/KeyboardScancodes.h"
+diff --git a/include/ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h b/include/ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h
+index 361dc3e..e44eb0b 100644
+--- a/include/ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h
++++ b/include/ship/controller/controldevice/controller/mapping/sdl/SDLAxisDirectionToButtonMapping.h
+@@ -13,5 +13,7 @@ class SDLAxisDirectionToButtonMapping final : public ControllerButtonMapping, pu
+     void EraseFromConfig() override;
+     std::string GetPhysicalDeviceName() override;
+     std::string GetPhysicalInputName() override;
++    int32_t GetSdlControllerAxis() { return mControllerAxis; }
++    int32_t GetAxisDirection() { return mAxisDirection; }
+ };
+ } // namespace Ship
 diff --git a/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h b/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h
 index 3f8a7b3..dfb9e60 100644
 --- a/include/ship/controller/controldevice/controller/mapping/sdl/SDLButtonToButtonMapping.h

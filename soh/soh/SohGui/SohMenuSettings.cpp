@@ -82,12 +82,12 @@ static void EnableSwitch2RemakeEnhancements() {
     CVarSetInteger(CVAR_ENHANCEMENT("ManualJump"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("Sprint"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("PutAway"), 1);
-    CVarSetInteger(CVAR_ENHANCEMENT("UseItem"), 1);
+    CVarSetInteger(CVAR_ENHANCEMENT("RemakeControls"), 1);
     Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     ShipInit::Init(CVAR_ENHANCEMENT("ManualJump"));
     ShipInit::Init(CVAR_ENHANCEMENT("Sprint"));
     ShipInit::Init(CVAR_ENHANCEMENT("PutAway"));
-    ShipInit::Init(CVAR_ENHANCEMENT("UseItem"));
+    ShipInit::Init(CVAR_ENHANCEMENT("RemakeControls"));
 }
 
 #if defined(__ANDROID__)
@@ -718,22 +718,46 @@ void SohMenu::AddMenuSettings() {
             "Ocarina of Time Switch 2 remake-style put away: press B (Switch 2 (Remake) touch layout) to "
             "stow the sword or held item. Does nothing when nothing is held, so it never rolls or toggles "
             "Navi like the vanilla A button."));
-    AddWidget(path, "Use Item (Remake)", WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_ENHANCEMENT("UseItem"))
+    AddWidget(path, "Modern Item Switching", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeControls"))
         .RaceDisable(false)
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(
-            "Ocarina of Time Switch 2 remake-style item use: press ZR to use the equipped item, like the "
-            "remake's item button. ZR repeats the item you used last, falling back to the first equipped "
-            "C-button slot (Left, Down, Right). While the ocarina is out ZR does nothing, so the C-button "
-            "notes stay playable."));
-    AddWidget(path, "Sprint (Remake)", WIDGET_CVAR_CHECKBOX)
+            "Remake-style item controls from RaynnCH's Shipwright-Android gameplay overhaul: the focused "
+            "item is shown in the top-right corner and used with ZR. Holding R opens the item carousel: R "
+            "picks the next item, Item Prev or D-Pad left picks the previous one, and the Put Away button "
+            "sorts the strip by type. Release to close. Holding ZL targets with the shield up, like the "
+            "remake. Turn this off to get the original C-button behaviour back."));
+    AddWidget(path, "Sort Carousel By Type", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ENHANCEMENT("RemakeControlsSortByType"))
+        .RaceDisable(false)
+        .Options(CheckboxOptions().Tooltip("Groups the item carousel by item type instead of inventory order."));
+    AddWidget(path, "Sprint", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("Sprint"))
         .RaceDisable(false)
         .Options(CheckboxOptions().Tooltip(
-            "Ocarina of Time Switch 2 remake-style dash: hold A (the action button) while moving on the "
-            "ground to sprint, faster than the normal run. Tapping A while moving still rolls, and holding "
-            "A after a roll chains into the dash. Z-targeting keeps the vanilla A actions (jump attack, "
-            "side hop, backflip)."));
+            "Sprint from RaynnCH's Shipwright-Android gameplay overhaul: a faster run with wind-up, a wider "
+            "field of view, faster footsteps, kicked-up dust and a sprint pose, without stamina. Activation "
+            "mode and top speed are below; the Sprint row in the controller editor binds a dedicated button."));
+    static const std::map<int32_t, const char*> sprintModes = { { 0, "Toggle" },
+                                                                { 1, "Hold the Sprint button" },
+                                                                { 2, "Hold A after a roll" } };
+    AddWidget(path, "Sprint Mode", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("SprintMode"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions().DefaultIndex(2).ComboMap(sprintModes).Tooltip(
+            "Toggle: press the Sprint button to start and stop. Hold: sprint while the Sprint button is held "
+            "and Link is running. Hold A after a roll (the remake's dash): roll with A, keep it held to dash. "
+            "Sprint must be enabled."));
+    AddWidget(path, "Sprint Speed: %d %%", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ENHANCEMENT("SprintSpeed"))
+        .RaceDisable(false)
+        .Options(IntSliderOptions()
+                     .DefaultValue(130)
+                     .Min(100)
+                     .Max(200)
+                     .ShowButtons(true)
+                     .Format("")
+                     .Tooltip("Top sprint speed as a percentage of the normal run. Sprint must be enabled."));
     AddWidget(path, "Ocarina", WIDGET_SEPARATOR_TEXT);
     AddWidget(path, "Remake Ocarina Notes", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_SETTING("CustomOcarina.RemakeNotes"))

@@ -8,6 +8,8 @@
 #include "global.h"
 
 #include "soh/Enhancements/ManualJump/ManualJump.h"
+#include "soh/Enhancements/RemakeControls/RemakeControls.h"
+#include "soh/Enhancements/Sprint/Sprint.h"
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 #include "overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
 #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
@@ -1795,7 +1797,7 @@ void Player_PlaySteppingSfx(Player* this, f32 pitchAdjustment) {
         sfxId = Player_ApplyFloorAndAgeSfxOffsets(this, NA_SE_PL_WALK_GROUND);
     }
 
-    func_800F4010(&this->actor.projectedPos, sfxId, pitchAdjustment);
+    func_800F4010(&this->actor.projectedPos, sfxId, pitchAdjustment * Sprint_GetStepFactor(this));
     // Gameplay stats: Count footsteps
     // Only count while game isn't complete and don't count Link's idle animations or crawling in crawlspaces
     if (!gSaveContext.ship.stats.gameComplete && !(this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET) &&
@@ -7199,7 +7201,9 @@ void func_8083DFE0(Player* this, f32* arg1, s16* arg2) {
             }
         }
 
-        this->linearVelocity = CLAMP(this->linearVelocity, -maxSpeed, maxSpeed);
+        if (GameInteractor_Should(VB_PLAYER_LIMIT_JUMP_SPEED, true, this)) {
+            this->linearVelocity = CLAMP(this->linearVelocity, -maxSpeed, maxSpeed);
+        }
     }
 
     if (ABS(yawDiff) > 0x6000) {
@@ -8486,7 +8490,7 @@ void Player_Action_80840DE4(Player* this, PlayState* play) {
         direction = -1;
     }
 
-    this->skelAnime.playSpeed = direction * (this->linearVelocity * coeff);
+    this->skelAnime.playSpeed = direction * (this->linearVelocity * coeff * Sprint_GetAnimFactor(this));
 
     LinkAnimation_Update(play, &this->skelAnime);
 
@@ -8944,8 +8948,12 @@ void Player_Action_80842180(Player* this, PlayState* play) {
                 }
             }
 
-            func_8083DF68(this, sp2C, sp2A);
-            func_8083DDC8(this, play);
+            // SOH [Enhancement] Sprint: the sprint factor multiplies the run speed target and
+            // applies it in the hook body; returning false here skips the vanilla application.
+            if (GameInteractor_Should(VB_PLAYER_MODIFY_RUN_SPEED, true, this, &sp2C, &sp2A)) {
+                func_8083DF68(this, sp2C, sp2A);
+                func_8083DDC8(this, play);
+            }
 
             if ((this->linearVelocity == 0.0f) && (sp2C == 0.0f)) {
                 func_8083C0B8(this, play);
@@ -12351,6 +12359,8 @@ void Player_Update(Actor* thisx, PlayState* play) {
                 sp44.cur.button &= ~(BTN_A | BTN_B | BTN_CUP);
                 sp44.press.button &= ~(BTN_A | BTN_B | BTN_CUP);
             }
+            // Remake controls (SoH): ZR uses the focused item (C-left), ZL targets with the shield up.
+            RemakeControls_ModifyPlayerInput(&sp44);
         }
 
         if (CVarGetFloat(CVAR_CHEAT("SpeedModifier.Value"), 1.0f) != 1.0f &&

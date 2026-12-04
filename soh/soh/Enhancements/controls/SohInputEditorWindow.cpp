@@ -65,6 +65,9 @@ void SohInputEditorWindow::InitElement() {
     addButtonName(BTN_CUSTOM_JUMP, "X");
     addButtonName(BTN_CUSTOM_PUT_AWAY, "Y");
     addButtonName(BTN_CUSTOM_USE_ITEM, "ZR");
+    addButtonName(BTN_CUSTOM_SPRINT, "Sprint");
+    addButtonName(BTN_CUSTOM_ITEM_PREV, "Item Prev");
+    addButtonName(BTN_CUSTOM_ITEM_NEXT, "Item Next");
     addButtonName(0, "None");
 }
 
@@ -509,6 +512,8 @@ const char* SohInputEditorWindow::TouchOverlayTargetName(N64ButtonMask bitmask) 
             return "Y";
         case BTN_CUSTOM_USE_ITEM:
             return "ZR";
+        case BTN_CUSTOM_ITEM_NEXT:
+            return "Item Next";
         default:
             return nullptr;
     }
@@ -525,8 +530,10 @@ void SohInputEditorWindow::DrawTouchOverlayRawButtonRow(uint8_t port, int sdlBut
     // Buttons + D-pad + modifiers + the remake's assignable buttons. The custom ocarina
     // bitmasks are not offered here (their buttons exist, but the ocarina input code
     // reads the 16-bit pad, which cannot carry them).
-    static const std::vector<N64ButtonMask> kRemakeBitmasks = { BTN_CUSTOM_JUMP, BTN_CUSTOM_PUT_AWAY,
-                                                                BTN_CUSTOM_USE_ITEM };
+    static const std::vector<N64ButtonMask> kRemakeBitmasks = {
+        BTN_CUSTOM_JUMP,       BTN_CUSTOM_PUT_AWAY, BTN_CUSTOM_USE_ITEM,
+        BTN_CUSTOM_ITEM_NEXT,  BTN_CUSTOM_ITEM_PREV, BTN_CUSTOM_SPRINT,
+    };
     std::vector<N64ButtonMask> bitmasks(mButtonsBitmasks.begin(), mButtonsBitmasks.end());
     bitmasks.insert(bitmasks.end(), mDpadBitmasks.begin(), mDpadBitmasks.end());
     bitmasks.insert(bitmasks.end(), mModifierButtonsBitmasks.begin(), mModifierButtonsBitmasks.end());
@@ -1737,6 +1744,9 @@ void SohInputEditorWindow::DrawLinkTab() {
             DrawButtonLine("X", portIndex, BTN_CUSTOM_JUMP);
             DrawButtonLine("Y", portIndex, BTN_CUSTOM_PUT_AWAY);
             DrawButtonLine("ZR", portIndex, BTN_CUSTOM_USE_ITEM);
+            DrawButtonLine("Item Next (R)", portIndex, BTN_CUSTOM_ITEM_NEXT);
+            DrawButtonLine("Item Prev", portIndex, BTN_CUSTOM_ITEM_PREV);
+            DrawButtonLine("Sprint", portIndex, BTN_CUSTOM_SPRINT);
         }
 
         if (ImGui::CollapsingHeader("D-Pad", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {

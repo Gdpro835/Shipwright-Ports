@@ -2826,6 +2826,15 @@ typedef enum {
     // A handler returns true only after changing the player to the vanilla jump action.
     VB_PLAYER_TRY_MANUAL_JUMP,
 
+    // Whether the ground run speed target should be applied unchanged.
+    // Default: true. args: Player*, f32* speedTarget, s16* yawTarget.
+    // A handler returning false applies the (modified) target itself via func_8083DF68/func_8083DDC8.
+    VB_PLAYER_MODIFY_RUN_SPEED,
+
+    // Whether linearVelocity is clamped to the vanilla run speed limit (no melee weapon out).
+    // Default: true. args: Player*.
+    VB_PLAYER_LIMIT_JUMP_SPEED,
+
 } GIVanillaBehavior;
 
 #endif
