@@ -349,10 +349,9 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_NOTE_A4,  BTN_CUSTOM_OCARINA_NOTE_B4,
         BTN_CUSTOM_OCARINA_NOTE_D5,  BTN_CUSTOM_OCARINA_DISABLE_SONGS,
         BTN_CUSTOM_OCARINA_PITCH_UP, BTN_CUSTOM_OCARINA_PITCH_DOWN,
-#if defined(__ANDROID__)
-        // Switch 2 (Remake) assignable buttons (Jump, Put Away, Use Item).
+        // Switch 2 (Remake) assignable buttons (Jump, Put Away, Use Item); the X / Y /
+        // ZR rows in the input editor's Buttons list.
         BTN_CUSTOM_JUMP, BTN_CUSTOM_PUT_AWAY, BTN_CUSTOM_USE_ITEM,
-#endif
     };
 #if defined(__ANDROID__)
     // Custom default mappings add the Switch 2 (Remake) pad bindings on Android.

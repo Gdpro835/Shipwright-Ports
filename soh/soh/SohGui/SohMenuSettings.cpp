@@ -699,8 +699,18 @@ void SohMenu::AddMenuSettings() {
         .CVar(CVAR_ENHANCEMENT("ManualJump"))
         .RaceDisable(false)
         .Options(CheckboxOptions().Tooltip(
-            "Ocarina of Time Switch 2 remake-style manual jump: press X (Switch 2 (Remake) touch layout) "
-            "while grounded to jump. On desktop builds press L instead; vanilla L behaviour is untouched."));
+            "Manual jump from the RaynnCH Shipwright-Android gameplay overhaul: press the Jump button's "
+            "binding (the touch layout's X by default) while grounded to jump with vanilla physics and "
+            "air control. Automatic jumps at ledges are disabled while enabled; rebinding is available in "
+            "the controller editor's Buttons list."));
+    static const std::map<int32_t, const char*> touchVaultModes = { { 0, "Automatic" }, { 1, "Manual" } };
+    AddWidget(path, "Vaulting Mode", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_ENHANCEMENT("ManualJumpVaultMode"))
+        .RaceDisable(false)
+        .Options(ComboboxOptions().DefaultIndex(1).ComboMap(touchVaultModes).Tooltip(
+            "The shared Manual Jump gameplay option: Automatic keeps native vaults and short step-ups. "
+            "Manual requires Jump while moving into these obstacles, with a 180 ms buffer. "
+            "Tall climbs and A-button climbing remain unchanged. Manual Jump must be enabled."));
     AddWidget(path, "Put Away (Remake)", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("PutAway"))
         .RaceDisable(false)
